@@ -1,0 +1,171 @@
+import 'package:flutter/material.dart';
+import '../models/alarm.dart';
+import '../widgets/alarm_card.dart';
+import '../theme/app_theme.dart';
+import 'add_alarm_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Alarm> alarms = [
+    Alarm(
+      id: '1',
+      time: DateTime(2024, 1, 1, 7, 30),
+      label: 'Утренняя пробежка',
+      isEnabled: true,
+      repeatDays: [0, 1, 2, 3, 4],
+      voiceId: 'arnold',
+    ),
+    Alarm(
+      id: '2',
+      time: DateTime(2024, 1, 1, 12, 0),
+      label: 'Обед',
+      isEnabled: false,
+      repeatDays: [0, 1, 2, 3, 4, 5, 6],
+      voiceId: 'morgan_freeman',
+    ),
+    Alarm(
+      id: '3',
+      time: DateTime(2024, 1, 1, 22, 0),
+      label: 'Время спать',
+      isEnabled: true,
+      repeatDays: [],
+      voiceId: 'david_attenborough',
+    ),
+  ];
+
+  void _toggleAlarm(String id, bool value) {
+    setState(() {
+      final index = alarms.indexWhere((a) => a.id == id);
+      if (index != -1) {
+        alarms[index] = alarms[index].copyWith(isEnabled: value);
+      }
+    });
+  }
+
+  void _editAlarm(Alarm alarm) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddAlarmScreen(alarm: alarm),
+      ),
+    ).then((updatedAlarm) {
+      if (updatedAlarm != null && updatedAlarm is Alarm) {
+        setState(() {
+          final index = alarms.indexWhere((a) => a.id == updatedAlarm.id);
+          if (index != -1) {
+            alarms[index] = updatedAlarm;
+          }
+        });
+      }
+    });
+  }
+
+  void _addAlarm() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AddAlarmScreen(),
+      ),
+    ).then((newAlarm) {
+      if (newAlarm != null && newAlarm is Alarm) {
+        setState(() {
+          alarms.add(newAlarm);
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            expandedHeight: 200,
+            floating: false,
+            pinned: true,
+            flexibleSpace: FlexibleSpaceBar(
+              title: const Text(
+                'Celebrity Alarm',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              background: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppTheme.primaryColor,
+                      AppTheme.secondaryColor,
+                    ],
+                  ),
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.alarm,
+                    size: 80,
+                    color: Colors.white54,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            sliver: alarms.isEmpty
+                ? SliverFillRemaining(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.alarm_add,
+                            size: 80,
+                            color: AppTheme.textSecondary,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Нет будильников',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Нажмите + чтобы добавить',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final alarm = alarms[index];
+                        return AlarmCard(
+                          alarm: alarm,
+                          onTap: () => _editAlarm(alarm),
+                          onToggle: (value) => _toggleAlarm(alarm.id, value),
+                        );
+                      },
+                      childCount: alarms.length,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addAlarm,
+        icon: const Icon(Icons.add),
+        label: const Text('Добавить будильник'),
+      ),
+    );
+  }
+}
