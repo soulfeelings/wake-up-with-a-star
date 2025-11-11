@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/kit/WORK/01 Alarm/build/linux/x64/debug/cmake_install.cmake",
+		"/home/kit/WORK/01 Alarm/build/linux/x64/debug/flutter/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

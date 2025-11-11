@@ -1,81 +1,124 @@
-class AudioVariant {
-  final String id;
-  final String title;
-  final String audioPath;
-  final bool isPremium;
-
-  const AudioVariant({
-    required this.id,
-    required this.title,
-    required this.audioPath,
-    required this.isPremium,
-  });
-}
-
 class CelebrityVoice {
   final String id;
   final String name;
-  final String imageUrl;
-  final String description;
-  final String category;
+  final String photoUrl;
   final String wakeUpTime;
-  final List<AudioVariant> audioVariants;
-  final bool hasSubscription;
+  final List<AudioSample> freeSamples;
+  final int totalSoundsCount;
+  final bool isSubscribed;
+  final double subscriptionPrice;
+  final String currency;
+  final String description;
 
-  const CelebrityVoice({
+  CelebrityVoice({
     required this.id,
     required this.name,
-    required this.imageUrl,
-    required this.description,
-    required this.category,
+    required this.photoUrl,
     required this.wakeUpTime,
-    required this.audioVariants,
-    this.hasSubscription = false,
+    required this.freeSamples,
+    required this.totalSoundsCount,
+    this.isSubscribed = false,
+    this.subscriptionPrice = 4.99,
+    this.currency = '\$',
+    this.description = '',
   });
+
+  int get freeSamplesCount => freeSamples.length;
+  int get premiumSoundsCount => totalSoundsCount - freeSamplesCount;
+
+  CelebrityVoice copyWith({
+    String? id,
+    String? name,
+    String? photoUrl,
+    String? wakeUpTime,
+    List<AudioSample>? freeSamples,
+    int? totalSoundsCount,
+    bool? isSubscribed,
+    double? subscriptionPrice,
+    String? currency,
+    String? description,
+  }) {
+    return CelebrityVoice(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      photoUrl: photoUrl ?? this.photoUrl,
+      wakeUpTime: wakeUpTime ?? this.wakeUpTime,
+      freeSamples: freeSamples ?? this.freeSamples,
+      totalSoundsCount: totalSoundsCount ?? this.totalSoundsCount,
+      isSubscribed: isSubscribed ?? this.isSubscribed,
+      subscriptionPrice: subscriptionPrice ?? this.subscriptionPrice,
+      currency: currency ?? this.currency,
+      description: description ?? this.description,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'photoUrl': photoUrl,
+      'wakeUpTime': wakeUpTime,
+      'freeSamples': freeSamples.map((s) => s.toJson()).toList(),
+      'totalSoundsCount': totalSoundsCount,
+      'isSubscribed': isSubscribed,
+      'subscriptionPrice': subscriptionPrice,
+      'currency': currency,
+      'description': description,
+    };
+  }
+
+  factory CelebrityVoice.fromJson(Map<String, dynamic> json) {
+    return CelebrityVoice(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      photoUrl: json['photoUrl'] as String,
+      wakeUpTime: json['wakeUpTime'] as String,
+      freeSamples: (json['freeSamples'] as List)
+          .map((s) => AudioSample.fromJson(s as Map<String, dynamic>))
+          .toList(),
+      totalSoundsCount: json['totalSoundsCount'] as int,
+      isSubscribed: json['isSubscribed'] as bool? ?? false,
+      subscriptionPrice: (json['subscriptionPrice'] as num?)?.toDouble() ?? 4.99,
+      currency: json['currency'] as String? ?? '\$',
+      description: json['description'] as String? ?? '',
+    );
+  }
 }
 
-// Список доступных голосов знаменитостей
-final List<CelebrityVoice> celebrityVoices = [
-  CelebrityVoice(
-    id: 'morgan_freeman',
-    name: 'Morgan Freeman',
-    imageUrl: '🎭',
-    description: 'Спокойный и вдохновляющий голос',
-    category: 'Актёры',
-  ),
-  CelebrityVoice(
-    id: 'arnold',
-    name: 'Arnold Schwarzenegger',
-    imageUrl: '💪',
-    description: 'Мотивирующий и энергичный',
-    category: 'Актёры',
-  ),
-  CelebrityVoice(
-    id: 'elon_musk',
-    name: 'Elon Musk',
-    imageUrl: '🚀',
-    description: 'Инновационный и футуристичный',
-    category: 'Предприниматели',
-  ),
-  CelebrityVoice(
-    id: 'oprah',
-    name: 'Oprah Winfrey',
-    imageUrl: '⭐',
-    description: 'Тёплый и поддерживающий',
-    category: 'Телеведущие',
-  ),
-  CelebrityVoice(
-    id: 'david_attenborough',
-    name: 'David Attenborough',
-    imageUrl: '🌍',
-    description: 'Природный и умиротворяющий',
-    category: 'Телеведущие',
-  ),
-  CelebrityVoice(
-    id: 'snoop_dogg',
-    name: 'Snoop Dogg',
-    imageUrl: '🎤',
-    description: 'Расслабленный и крутой',
-    category: 'Музыканты',
-  ),
-];
+class AudioSample {
+  final String id;
+  final String title;
+  final String audioUrl;
+  final int durationSeconds;
+
+  AudioSample({
+    required this.id,
+    required this.title,
+    required this.audioUrl,
+    required this.durationSeconds,
+  });
+
+  String get formattedDuration {
+    final minutes = durationSeconds ~/ 60;
+    final seconds = durationSeconds % 60;
+    return '${minutes}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'audioUrl': audioUrl,
+      'durationSeconds': durationSeconds,
+    };
+  }
+
+  factory AudioSample.fromJson(Map<String, dynamic> json) {
+    return AudioSample(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      audioUrl: json['audioUrl'] as String,
+      durationSeconds: json['durationSeconds'] as int,
+    );
+  }
+}
