@@ -1,56 +1,56 @@
 # ninja log v7
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/libflutter_linux_gtk.so	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_basic_message_channel.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_messenger.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_dart_project.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_engine.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_message_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_method_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_message_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_call.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_channel.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_response.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registrar.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registry.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_message_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_method_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_string_codec.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_value.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_view.h	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/flutter_linux.h	ab679c8f45df4966
-3	3078	1762833116962781982	flutter/_phony_	ab679c8f45df4966
-3	3078	1762833116962781982	/home/kit/WORK/01 Alarm/build/linux/x64/debug/flutter/_phony_	ab679c8f45df4966
-3121	3674	1762831878144552943	CMakeFiles/alarm_app.dir/main.cc.o	562bac63d2be3cfe
-3079	3606	1762833120039768730	CMakeFiles/alarm_app.dir/flutter/generated_plugin_registrant.cc.o	6184abfdbe9d5ec1
-3079	3632	1762833120039516810	CMakeFiles/alarm_app.dir/my_application.cc.o	9eb9d86a9e693d3f
-3632	3721	1762833120591782924	intermediates_do_not_run/alarm_app	232f7bba7753412
-3721	3809	1762833120680782947	CMakeFiles/install.util	b237697ecd9a3401
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/libflutter_linux_gtk.so	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_basic_message_channel.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_messenger.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_dart_project.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_engine.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_message_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_method_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_message_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_call.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_channel.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_response.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registrar.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registry.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_message_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_method_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_string_codec.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_value.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_view.h	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/flutter_linux.h	ab679c8f45df4966
-3	2946	1762833444223873884	flutter/_phony_	ab679c8f45df4966
-3	2946	1762833444223873884	/home/kit/WORK/01 Alarm/build/linux/x64/debug/flutter/_phony_	ab679c8f45df4966
-2946	3452	1762833447168017332	CMakeFiles/alarm_app.dir/flutter/generated_plugin_registrant.cc.o	6184abfdbe9d5ec1
-2946	3477	1762833447166874762	CMakeFiles/alarm_app.dir/my_application.cc.o	9eb9d86a9e693d3f
-3477	3577	1762833447697874921	intermediates_do_not_run/alarm_app	232f7bba7753412
-3577	3652	1762833447797874950	CMakeFiles/install.util	b237697ecd9a3401
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/libflutter_linux_gtk.so	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_basic_message_channel.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_messenger.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_dart_project.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_engine.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_message_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_method_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_message_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_call.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_channel.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_response.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registrar.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registry.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_message_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_method_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_string_codec.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_value.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_view.h	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/flutter_linux.h	ab679c8f45df4966
+2	3408	1762913870989398502	flutter/_phony_	ab679c8f45df4966
+2	3408	1762913870989398502	/home/kit/WORK/01 Alarm/build/linux/x64/debug/flutter/_phony_	ab679c8f45df4966
+7716	8194	1762909562767376525	CMakeFiles/alarm_app.dir/main.cc.o	562bac63d2be3cfe
+3408	3884	1762913874396975034	CMakeFiles/alarm_app.dir/flutter/generated_plugin_registrant.cc.o	6184abfdbe9d5ec1
+3408	3921	1762913874395376851	CMakeFiles/alarm_app.dir/my_application.cc.o	9eb9d86a9e693d3f
+3921	4006	1762913874908373598	intermediates_do_not_run/alarm_app	232f7bba7753412
+4006	4081	1762913874993373058	CMakeFiles/install.util	b237697ecd9a3401
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/libflutter_linux_gtk.so	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_basic_message_channel.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_binary_messenger.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_dart_project.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_engine.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_message_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_json_method_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_message_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_call.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_channel.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_method_response.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registrar.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_plugin_registry.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_message_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_standard_method_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_string_codec.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_value.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/fl_view.h	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/linux/flutter/ephemeral/flutter_linux/flutter_linux.h	ab679c8f45df4966
+12	3373	1762983707786817316	flutter/_phony_	ab679c8f45df4966
+12	3373	1762983707786817316	/home/kit/WORK/01 Alarm/build/linux/x64/debug/flutter/_phony_	ab679c8f45df4966
+3374	3980	1762983711149465369	CMakeFiles/alarm_app.dir/flutter/generated_plugin_registrant.cc.o	6184abfdbe9d5ec1
+3374	4015	1762983711148821066	CMakeFiles/alarm_app.dir/my_application.cc.o	9eb9d86a9e693d3f
+4015	4112	1762983711789821780	intermediates_do_not_run/alarm_app	232f7bba7753412
+4112	4191	1762983711886821889	CMakeFiles/install.util	b237697ecd9a3401

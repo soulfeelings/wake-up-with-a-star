@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 
 class AppTheme {
   // Цветовая палитра
-  static const primaryColor = Color(0xFF6C5CE7);
-  static const secondaryColor = Color(0xFFA29BFE);
-  static const accentColor = Color(0xFFFF6B9D);
-  static const backgroundColor = Color(0xFF0A0E27);
-  static const surfaceColor = Color(0xFF1A1F3A);
-  static const cardColor = Color(0xFF252B49);
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFFB4B7C9);
-  static const successColor = Color(0xFF00D9A3);
-  static const warningColor = Color(0xFFFFA502);
+  static const primaryColor = Color(0xFF618F89); // Серо-зеленый
+  static const secondaryColor = Color(0xFF7FA99E); // Светлый серо-зеленый
+  static const accentColor = Color(0xFF618F89);
+  static const backgroundColor = Color(0xFF2D2F3D); // Темно-серый
+  static const surfaceColor = Color(0xFF3A3D4F); // Немного светлее фона
+  static const cardColor = Color(0xFF464953); // Цвет карточек
+  static const textPrimary = Color(0xFFE5DFCA); // Светло-бежевый для текста
+  static const textSecondary = Color(0xFFA09B8A); // Приглушенный бежевый
+  static const successColor = Color(0xFF618F89);
+  static const warningColor = Color(0xFFD4A574);
 
   static ThemeData get darkTheme {
     return ThemeData(

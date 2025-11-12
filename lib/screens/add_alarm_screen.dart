@@ -3,6 +3,7 @@ import '../models/alarm.dart';
 import '../models/celebrity_voice.dart';
 import '../theme/app_theme.dart';
 import '../widgets/celebrity_avatar.dart';
+import '../widgets/diagonal_time_picker.dart';
 import 'voice_selection_screen.dart';
 
 class AddAlarmScreen extends StatefulWidget {
@@ -140,23 +141,35 @@ class _AddAlarmScreenState extends State<AddAlarmScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          GestureDetector(
-            onTap: _selectTime,
-            child: Container(
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: AppTheme.cardColor,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Center(
-                child: Text(
-                  selectedTime.format(context),
+          // Виджет выбора времени с диагональным разделителем
+          Container(
+            decoration: BoxDecoration(
+              color: AppTheme.cardColor,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 24),
+                Text(
+                  '${selectedTime.hour.toString().padLeft(2, '0')} ${selectedTime.minute.toString().padLeft(2, '0')}',
                   style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        fontSize: 64,
-                        color: AppTheme.primaryColor,
+                        fontSize: 56,
+                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w300,
+                        letterSpacing: 8,
                       ),
                 ),
-              ),
+                const SizedBox(height: 24),
+                DiagonalTimePicker(
+                  initialTime: selectedTime,
+                  onTimeChanged: (time) {
+                    setState(() {
+                      selectedTime = time;
+                    });
+                  },
+                ),
+                const SizedBox(height: 24),
+              ],
             ),
           ),
           const SizedBox(height: 24),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../models/alarm.dart';
 import '../widgets/alarm_card.dart';
 import '../widgets/staggered_animation.dart';
@@ -131,10 +132,21 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
-              title: const Text(
-                'Celebrity Alarm',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
+              title: ShaderMask(
+                shaderCallback: (bounds) => LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    AppTheme.primaryColor,
+                    AppTheme.secondaryColor,
+                  ],
+                ).createShader(bounds),
+                child: Text(
+                  'Celebrity Alarm',
+                  style: GoogleFonts.righteous(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
               ),
               background: Container(
@@ -143,16 +155,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      AppTheme.primaryColor,
-                      AppTheme.secondaryColor,
+                      AppTheme.backgroundColor,
+                      AppTheme.surfaceColor,
                     ],
-                  ),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.alarm,
-                    size: 80,
-                    color: Colors.white54,
                   ),
                 ),
               ),
