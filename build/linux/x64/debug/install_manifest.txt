@@ -1,0 +1,13 @@
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/alarm_app
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/icudtl.dat
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/lib/libflutter_linux_gtk.so
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/FontManifest.json
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/AssetManifest.json
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/shaders/ink_sparkle.frag
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/fonts/MaterialIcons-Regular.otf
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/packages/cupertino_icons/assets/CupertinoIcons.ttf
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/version.json
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/NOTICES.Z
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/NativeAssetsManifest.json
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/AssetManifest.bin
+/home/kit/WORK/01 Alarm/build/linux/x64/debug/bundle/data/flutter_assets/kernel_blob.bin

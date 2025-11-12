@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/alarm.dart';
 import '../models/celebrity_voice.dart';
 import '../theme/app_theme.dart';
+import '../widgets/celebrity_avatar.dart';
 import 'voice_selection_screen.dart';
 
 class AddAlarmScreen extends StatefulWidget {
@@ -212,19 +213,10 @@ class _AddAlarmScreenState extends State<AddAlarmScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: Text(
-                          voice.imageUrl,
-                          style: const TextStyle(fontSize: 24),
-                        ),
-                      ),
+                    CelebrityAvatar(
+                      imageUrl: voice.imageUrl,
+                      name: voice.name,
+                      size: 50,
                     ),
                     const SizedBox(width: 16),
                     Expanded(

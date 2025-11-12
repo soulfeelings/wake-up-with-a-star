@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/celebrity_voice.dart';
 import '../theme/app_theme.dart';
+import '../widgets/celebrity_avatar.dart';
+import '../widgets/staggered_animation.dart';
 
 class VoiceSelectionScreen extends StatefulWidget {
   final String selectedVoiceId;
@@ -40,11 +42,12 @@ class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: groupedVoices.entries.map((entry) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
+        children: groupedVoices.entries.expand((entry) {
+          var itemIndex = 0;
+          final items = <Widget>[
+            StaggeredListAnimation(
+              index: itemIndex++,
+              child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
                 child: Text(
                   entry.key,
@@ -53,26 +56,36 @@ class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> {
                       ),
                 ),
               ),
-              ...entry.value.map((voice) => _VoiceCard(
-                    voice: voice,
-                    isSelected: voice.id == selectedId,
-                    onTap: () {
-                      setState(() {
-                        selectedId = voice.id;
-                      });
-                      Navigator.pop(context, voice.id);
-                    },
-                  )),
-              const SizedBox(height: 8),
-            ],
+            ),
+          ];
+
+          items.addAll(
+            entry.value.map((voice) {
+              return StaggeredListAnimation(
+                index: itemIndex++,
+                child: _VoiceCard(
+                  voice: voice,
+                  isSelected: voice.id == selectedId,
+                  onTap: () {
+                    setState(() {
+                      selectedId = voice.id;
+                    });
+                    Navigator.pop(context, voice.id);
+                  },
+                ),
+              );
+            }),
           );
+
+          items.add(const SizedBox(height: 8));
+          return items;
         }).toList(),
       ),
     );
   }
 }
 
-class _VoiceCard extends StatelessWidget {
+class _VoiceCard extends StatefulWidget {
   final CelebrityVoice voice;
   final bool isSelected;
   final VoidCallback onTap;
@@ -84,34 +97,66 @@ class _VoiceCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final freeAudioCount = voice.audioVariants.where((v) => !v.isPremium).length;
-    final premiumAudioCount = voice.audioVariants.where((v) => v.isPremium).length;
+  State<_VoiceCard> createState() => _VoiceCardState();
+}
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      elevation: isSelected ? 8 : 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: isSelected
-                ? Border.all(color: AppTheme.primaryColor, width: 2)
-                : null,
-            gradient: isSelected
-                ? LinearGradient(
-                    colors: [
-                      AppTheme.primaryColor.withOpacity(0.1),
-                      AppTheme.cardColor,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-          ),
-          child: Column(
+class _VoiceCardState extends State<_VoiceCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _scaleController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _scaleController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.98).animate(
+      CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scaleController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final freeAudioCount = widget.voice.audioVariants.where((v) => !v.isPremium).length;
+    final premiumAudioCount = widget.voice.audioVariants.where((v) => v.isPremium).length;
+
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: Card(
+        margin: const EdgeInsets.symmetric(vertical: 8),
+        elevation: widget.isSelected ? 8 : 2,
+        child: InkWell(
+          onTap: widget.onTap,
+          onTapDown: (_) => _scaleController.forward(),
+          onTapUp: (_) => _scaleController.reverse(),
+          onTapCancel: () => _scaleController.reverse(),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: widget.isSelected
+                  ? Border.all(color: AppTheme.primaryColor, width: 2)
+                  : null,
+              gradient: widget.isSelected
+                  ? LinearGradient(
+                      colors: [
+                        AppTheme.primaryColor.withOpacity(0.1),
+                        AppTheme.cardColor,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+            ),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Верхняя часть - фото и основная информация
@@ -120,23 +165,11 @@ class _VoiceCard extends StatelessWidget {
                 child: Row(
                   children: [
                     // Фото звезды
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        image: DecorationImage(
-                          image: NetworkImage(voice.imageUrl),
-                          fit: BoxFit.cover,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.primaryColor.withOpacity(0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
+                    CelebrityAvatar(
+                      imageUrl: widget.voice.imageUrl,
+                      name: widget.voice.name,
+                      size: 80,
+                      showShimmer: false,
                     ),
                     const SizedBox(width: 16),
                     // Информация о звезде
@@ -145,14 +178,14 @@ class _VoiceCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            voice.name,
+                            widget.voice.name,
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            voice.description,
+                            widget.voice.description,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 8),
@@ -176,7 +209,7 @@ class _VoiceCard extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Встаёт в ${voice.wakeUpTime}',
+                                  'Встаёт в ${widget.voice.wakeUpTime}',
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         color: AppTheme.primaryColor,
                                         fontWeight: FontWeight.w600,
@@ -188,11 +221,21 @@ class _VoiceCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (isSelected)
-                      const Icon(
-                        Icons.check_circle,
-                        color: AppTheme.successColor,
-                        size: 32,
+                    if (widget.isSelected)
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0.0, end: 1.0),
+                        duration: const Duration(milliseconds: 400),
+                        curve: Curves.elasticOut,
+                        builder: (context, value, child) {
+                          return Transform.scale(
+                            scale: value,
+                            child: const Icon(
+                              Icons.check_circle,
+                              color: AppTheme.successColor,
+                              size: 32,
+                            ),
+                          );
+                        },
                       ),
                   ],
                 ),
@@ -216,7 +259,7 @@ class _VoiceCard extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        ...voice.audioVariants.take(3).map((audio) => _AudioChip(
+                        ...widget.voice.audioVariants.take(3).map((audio) => _AudioChip(
                               audio: audio,
                             )),
                         if (premiumAudioCount > 0)
@@ -257,7 +300,7 @@ class _VoiceCard extends StatelessWidget {
                 ),
               ),
               // Кнопка подписки (если есть платный контент)
-              if (premiumAudioCount > 0 && !voice.hasSubscription)
+              if (premiumAudioCount > 0 && !widget.voice.hasSubscription)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: SizedBox(
@@ -286,6 +329,7 @@ class _VoiceCard extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
           ),
         ),
       ),
