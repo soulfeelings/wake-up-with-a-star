@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 class AudioVariant {
   final String id;
   final String title;
@@ -32,6 +34,31 @@ class CelebrityVoice {
     required this.audioVariants,
     this.hasSubscription = false,
   });
+
+  /// Parse wakeUpTime string (e.g. "06:00") to TimeOfDay
+  TimeOfDay get wakeUpTimeOfDay {
+    final parts = wakeUpTime.split(':');
+    return TimeOfDay(
+      hour: int.parse(parts[0]),
+      minute: int.parse(parts[1]),
+    );
+  }
+
+  /// Get DateTime for today with celebrity's wake time
+  DateTime get todayWakeUpDateTime {
+    final now = DateTime.now();
+    final time = wakeUpTimeOfDay;
+    return DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  }
+}
+
+/// Helper to find celebrity by ID
+CelebrityVoice? getCelebrityById(String id) {
+  try {
+    return celebrityVoices.firstWhere((c) => c.id == id);
+  } catch (_) {
+    return null;
+  }
 }
 
 // Список доступных голосов знаменитостей
@@ -39,7 +66,7 @@ final List<CelebrityVoice> celebrityVoices = [
   CelebrityVoice(
     id: 'morgan_freeman',
     name: 'Morgan Freeman',
-    imageUrl: 'alarm_app/assets/image/freeman.jpg',
+    imageUrl: 'assets/image/freeman.jpg',
     description: 'Спокойный и вдохновляющий голос',
     category: 'Актёры',
     wakeUpTime: '06:00',
@@ -73,7 +100,7 @@ final List<CelebrityVoice> celebrityVoices = [
   CelebrityVoice(
     id: 'arnold',
     name: 'Arnold Schwarzenegger',
-    imageUrl: 'https://via.placeholder.com/150/FF6B9D/FFFFFF?text=AS',
+    imageUrl: 'assets/image/arnold.jpg',
     description: 'Мотивирующий и энергичный',
     category: 'Актёры',
     wakeUpTime: '05:30',
@@ -101,7 +128,7 @@ final List<CelebrityVoice> celebrityVoices = [
   CelebrityVoice(
     id: 'elon_musk',
     name: 'Elon Musk',
-    imageUrl: 'https://via.placeholder.com/150/A29BFE/FFFFFF?text=EM',
+    imageUrl: 'assets/image/mask.jpg',
     description: 'Инновационный и футуристичный',
     category: 'Предприниматели',
     wakeUpTime: '06:30',
@@ -129,7 +156,7 @@ final List<CelebrityVoice> celebrityVoices = [
   CelebrityVoice(
     id: 'oprah',
     name: 'Oprah Winfrey',
-    imageUrl: 'https://via.placeholder.com/150/00D9A3/FFFFFF?text=OW',
+    imageUrl: 'assets/image/oprah.jpg',
     description: 'Тёплый и поддерживающий',
     category: 'Телеведущие',
     wakeUpTime: '06:15',
@@ -157,7 +184,7 @@ final List<CelebrityVoice> celebrityVoices = [
   CelebrityVoice(
     id: 'david_attenborough',
     name: 'David Attenborough',
-    imageUrl: 'https://via.placeholder.com/150/FFA502/FFFFFF?text=DA',
+    imageUrl: 'assets/image/david.jpg',
     description: 'Природный и умиротворяющий',
     category: 'Телеведущие',
     wakeUpTime: '07:00',
@@ -185,7 +212,7 @@ final List<CelebrityVoice> celebrityVoices = [
   CelebrityVoice(
     id: 'snoop_dogg',
     name: 'Snoop Dogg',
-    imageUrl: 'https://via.placeholder.com/150/6C5CE7/FFFFFF?text=SD',
+    imageUrl: 'assets/image/snoop.jpg',
     description: 'Расслабленный и крутой',
     category: 'Музыканты',
     wakeUpTime: '09:00',

@@ -34,7 +34,7 @@ class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Выберите голос'),
+        title: const Text('Выберите звезду'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),

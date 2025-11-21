@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // Цветовая палитра
+  // Цветовая палитра - Dark
   static const primaryColor = Color(0xFF618F89); // Серо-зеленый
   static const secondaryColor = Color(0xFF7FA99E); // Светлый серо-зеленый
   static const accentColor = Color(0xFF618F89);
@@ -12,6 +12,16 @@ class AppTheme {
   static const textSecondary = Color(0xFFA09B8A); // Приглушенный бежевый
   static const successColor = Color(0xFF618F89);
   static const warningColor = Color(0xFFD4A574);
+  static const errorColor = Color(0xFFE57373);
+
+  // Цветовая палитра - Light
+  static const lightPrimaryColor = Color(0xFF4A7C74);
+  static const lightSecondaryColor = Color(0xFF6B9B92);
+  static const lightBackgroundColor = Color(0xFFF5F5F5);
+  static const lightSurfaceColor = Color(0xFFFFFFFF);
+  static const lightCardColor = Color(0xFFFFFFFF);
+  static const lightTextPrimary = Color(0xFF2D2F3D);
+  static const lightTextSecondary = Color(0xFF666666);
 
   static ThemeData get darkTheme {
     return ThemeData(
@@ -132,6 +142,132 @@ class AppTheme {
             borderRadius: BorderRadius.circular(16),
           ),
           elevation: 0,
+        ),
+      ),
+    );
+  }
+
+  static ThemeData get lightTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: lightBackgroundColor,
+
+      colorScheme: const ColorScheme.light(
+        primary: lightPrimaryColor,
+        secondary: lightSecondaryColor,
+        surface: lightSurfaceColor,
+        error: errorColor,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: lightTextPrimary,
+      ),
+
+      appBarTheme: const AppBarTheme(
+        backgroundColor: lightSurfaceColor,
+        elevation: 0,
+        centerTitle: true,
+        iconTheme: IconThemeData(color: lightTextPrimary),
+        titleTextStyle: TextStyle(
+          color: lightTextPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+
+      cardTheme: CardThemeData(
+        color: lightCardColor,
+        elevation: 2,
+        shadowColor: Colors.black.withOpacity(0.1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
+
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: lightPrimaryColor,
+        foregroundColor: Colors.white,
+        elevation: 8,
+      ),
+
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return lightPrimaryColor;
+          }
+          return lightTextSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return lightPrimaryColor.withOpacity(0.5);
+          }
+          return Colors.grey[300];
+        }),
+      ),
+
+      textTheme: const TextTheme(
+        displayLarge: TextStyle(
+          fontSize: 48,
+          fontWeight: FontWeight.bold,
+          color: lightTextPrimary,
+        ),
+        displayMedium: TextStyle(
+          fontSize: 36,
+          fontWeight: FontWeight.bold,
+          color: lightTextPrimary,
+        ),
+        headlineLarge: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
+          color: lightTextPrimary,
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w600,
+          color: lightTextPrimary,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: lightTextPrimary,
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          color: lightTextPrimary,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          color: lightTextSecondary,
+        ),
+      ),
+
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.grey[100],
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: lightPrimaryColor, width: 2),
+        ),
+        hintStyle: const TextStyle(color: lightTextSecondary),
+      ),
+
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: lightPrimaryColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          elevation: 2,
         ),
       ),
     );

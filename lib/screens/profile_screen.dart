@@ -1,771 +1,490 @@
 import 'package:flutter/material.dart';
-import '../models/user_profile.dart';
-import '../models/celebrity_voice.dart';
-import '../models/subscription.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/user_provider.dart';
+import '../providers/alarm_provider.dart';
+import '../widgets/skeleton_loader.dart';
+import '../widgets/statistics_chart.dart';
 import '../theme/app_theme.dart';
-import '../widgets/celebrity_avatar.dart';
-import '../widgets/staggered_animation.dart';
-import 'subscription_screen.dart';
+import '../utils/responsive_utils.dart';
+import '../models/user_profile.dart';
+import '../services/simple_auth_service.dart';
+import 'auth/login_screen.dart';
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profileAsync = ref.watch(userProfileProvider);
 
-class _ProfileScreenState extends State<ProfileScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  final UserProfile profile = mockUserProfile;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // AppBar с профилем
-          SliverAppBar(
-            expandedHeight: 280,
-            pinned: true,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppTheme.primaryColor,
-                      AppTheme.secondaryColor,
-                    ],
-                  ),
-                ),
-                child: SafeArea(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(height: 20),
-                      // Аватар
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0.0, end: 1.0),
-                        duration: const Duration(milliseconds: 800),
-                        curve: Curves.elasticOut,
-                        builder: (context, value, child) {
-                          return Transform.scale(
-                            scale: value,
-                            child: Container(
-                              width: 100,
-                              height: 100,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 4,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.2),
-                                    blurRadius: 20,
-                                    spreadRadius: 5,
-                                  ),
-                                ],
-                              ),
-                              child: ClipOval(
-                                child: Container(
-                                  color: AppTheme.cardColor,
-                                  child: Icon(
-                                    Icons.person,
-                                    size: 50,
-                                    color: AppTheme.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      // Имя
-                      Text(
-                        profile.name,
-                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Участник с ${profile.joinDate.day}.${profile.joinDate.month}.${profile.joinDate.year}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.white.withOpacity(0.8),
-                            ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Подписка
-                      if (profile.currentSubscriptionId != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.3),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star,
-                                color: Colors.amber,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Premium подписчик',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Статистика
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: StaggeredListAnimation(
-                index: 0,
-                child: _StatisticsSection(profile: profile),
-              ),
-            ),
-          ),
-          // Табы
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _SliverAppBarDelegate(
-              TabBar(
-                controller: _tabController,
-                labelColor: AppTheme.primaryColor,
-                unselectedLabelColor: AppTheme.textSecondary,
-                indicatorColor: AppTheme.primaryColor,
-                indicatorWeight: 3,
-                tabs: const [
-                  Tab(text: 'Достижения'),
-                  Tab(text: 'Звезды'),
-                  Tab(text: 'История'),
+      appBar: AppBar(
+        title: const Text('Профиль'),
+      ),
+      body: profileAsync.when(
+        data: (profile) {
+          // If no profile (user not authenticated), show login screen
+          if (profile == null) {
+            return LoginScreen(
+              onLoginSuccess: () {
+                // Refresh providers after login
+                ref.invalidate(currentUserIdProvider);
+                ref.invalidate(userProfileProvider);
+              },
+            );
+          }
+
+          return ResponsiveConstrainedBox(
+            child: SingleChildScrollView(
+              padding: ResponsiveUtils.getResponsivePadding(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Header with avatar and basic info
+                  _buildHeader(context, profile),
+                  const SizedBox(height: 32),
+
+                  // Stats Cards
+                  _buildStatsCards(context, profile),
+                  const SizedBox(height: 24),
+
+                  // Success Rate Chart
+                  _buildSuccessRateSection(context, profile),
+                  const SizedBox(height: 24),
+
+                  // Wake Up Time Chart
+                  _buildWakeUpTimeChartSection(context, profile),
+                  const SizedBox(height: 24),
+
+                  // Weekly Heatmap
+                  if (profile.wakeUpHistory.isNotEmpty)
+                    Card(
+                      child: WeeklyHeatmap(records: profile.wakeUpHistory),
+                    ),
+                  const SizedBox(height: 24),
+
+                  // Achievements Section
+                  _buildAchievementsSection(context, profile),
+                  const SizedBox(height: 24),
+
+                  // Recent Wake Ups
+                  _buildRecentWakeUps(context, profile),
+                  const SizedBox(height: 24),
+
+                  // Logout Button
+                  _buildLogoutButton(context, ref),
+                  const SizedBox(height: 32),
                 ],
               ),
-            ),
-          ),
-          // Контент табов
-          SliverFillRemaining(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _AchievementsTab(profile: profile),
-                _CelebritiesTab(profile: profile),
-                _HistoryTab(profile: profile),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatisticsSection extends StatelessWidget {
-  final UserProfile profile;
-
-  const _StatisticsSection({required this.profile});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Статистика',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.alarm_on,
-                  value: '${profile.totalWakeUps}',
-                  label: 'Подъемов',
-                  color: AppTheme.primaryColor,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.check_circle,
-                  value: '${profile.successRate.toStringAsFixed(0)}%',
-                  label: 'Успешность',
-                  color: AppTheme.successColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.local_fire_department,
-                  value: '${profile.currentStreak}',
-                  label: 'Текущая серия',
-                  color: AppTheme.accentColor,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.emoji_events,
-                  value: '${profile.unlockedAchievementsCount}',
-                  label: 'Достижений',
-                  color: AppTheme.warningColor,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color color;
-
-  const _StatCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 32),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.textSecondary,
-                ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AchievementsTab extends StatelessWidget {
-  final UserProfile profile;
-
-  const _AchievementsTab({required this.profile});
-
-  @override
-  Widget build(BuildContext context) {
-    final unlockedAchievements =
-        profile.achievements.where((a) => a.isUnlocked).toList();
-    final lockedAchievements =
-        profile.achievements.where((a) => !a.isUnlocked).toList();
-
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        if (unlockedAchievements.isNotEmpty) ...[
-          Text(
-            'Разблокировано (${unlockedAchievements.length})',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 16),
-          ...unlockedAchievements.asMap().entries.map((entry) {
-            return StaggeredListAnimation(
-              index: entry.key,
-              child: _AchievementCard(
-                achievement: entry.value,
-                isUnlocked: true,
-              ),
-            );
-          }),
-          const SizedBox(height: 32),
-        ],
-        if (lockedAchievements.isNotEmpty) ...[
-          Text(
-            'Заблокировано (${lockedAchievements.length})',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textSecondary,
-                ),
-          ),
-          const SizedBox(height: 16),
-          ...lockedAchievements.asMap().entries.map((entry) {
-            return StaggeredListAnimation(
-              index: unlockedAchievements.length + entry.key,
-              child: _AchievementCard(
-                achievement: entry.value,
-                isUnlocked: false,
-              ),
-            );
-          }),
-        ],
-      ],
-    );
-  }
-}
-
-class _AchievementCard extends StatelessWidget {
-  final Achievement achievement;
-  final bool isUnlocked;
-
-  const _AchievementCard({
-    required this.achievement,
-    required this.isUnlocked,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isUnlocked
-            ? AppTheme.cardColor
-            : AppTheme.surfaceColor.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: isUnlocked
-            ? Border.all(
-                color: AppTheme.primaryColor.withOpacity(0.3),
-                width: 1,
-              )
-            : null,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: isUnlocked
-                  ? AppTheme.primaryColor.withOpacity(0.2)
-                  : AppTheme.surfaceColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: Text(
-                achievement.icon,
-                style: TextStyle(
-                  fontSize: 32,
-                  color: isUnlocked ? null : Colors.grey,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  achievement.name,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isUnlocked
-                            ? AppTheme.textPrimary
-                            : AppTheme.textSecondary,
-                      ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  achievement.description,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppTheme.textSecondary,
-                      ),
-                ),
-                if (isUnlocked && achievement.unlockedDate != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Получено ${achievement.unlockedDate!.day}.${achievement.unlockedDate!.month}.${achievement.unlockedDate!.year}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppTheme.successColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (isUnlocked)
-            const Icon(
-              Icons.check_circle,
-              color: AppTheme.successColor,
-              size: 28,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CelebritiesTab extends StatelessWidget {
-  final UserProfile profile;
-
-  const _CelebritiesTab({required this.profile});
-
-  @override
-  Widget build(BuildContext context) {
-    final unlockedCelebs = celebrityVoices
-        .where((c) => profile.unlockedCelebrities.contains(c.id))
-        .toList();
-    final lockedCelebs = celebrityVoices
-        .where((c) => !profile.unlockedCelebrities.contains(c.id))
-        .toList();
-
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(
-          'Мои звезды (${unlockedCelebs.length}/${celebrityVoices.length})',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-        ),
-        const SizedBox(height: 16),
-        ...unlockedCelebs.asMap().entries.map((entry) {
-          return StaggeredListAnimation(
-            index: entry.key,
-            child: _CelebrityCard(
-              celebrity: entry.value,
-              isUnlocked: true,
             ),
           );
-        }),
-        if (lockedCelebs.isNotEmpty) ...[
-          const SizedBox(height: 32),
-          Row(
+        },
+        loading: () => const Center(child: ProfileStatsSkeleton()),
+        error: (error, stack) => Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  'Доступно с Premium',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textSecondary,
-                      ),
-                ),
+              const Icon(Icons.error_outline, size: 80, color: AppTheme.errorColor),
+              const SizedBox(height: 16),
+              Text(
+                'Ошибка загрузки профиля',
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
-              TextButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const SubscriptionScreen(),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.star, size: 18),
-                label: const Text('Подписаться'),
+              const SizedBox(height: 8),
+              Text(
+                error.toString(),
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          ...lockedCelebs.asMap().entries.map((entry) {
-            return StaggeredListAnimation(
-              index: unlockedCelebs.length + entry.key,
-              child: _CelebrityCard(
-                celebrity: entry.value,
-                isUnlocked: false,
-              ),
-            );
-          }),
-        ],
-      ],
-    );
-  }
-}
-
-class _CelebrityCard extends StatelessWidget {
-  final CelebrityVoice celebrity;
-  final bool isUnlocked;
-
-  const _CelebrityCard({
-    required this.celebrity,
-    required this.isUnlocked,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isUnlocked
-            ? AppTheme.cardColor
-            : AppTheme.surfaceColor.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Stack(
-            children: [
-              CelebrityAvatar(
-                imageUrl: celebrity.imageUrl,
-                name: celebrity.name,
-                size: 60,
-              ),
-              if (!isUnlocked)
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.6),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: const Icon(
-                      Icons.lock,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  celebrity.name,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isUnlocked
-                            ? AppTheme.textPrimary
-                            : AppTheme.textSecondary,
-                      ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  celebrity.description,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppTheme.textSecondary,
-                      ),
-                ),
-              ],
-            ),
-          ),
-          if (isUnlocked)
-            const Icon(
-              Icons.check_circle,
-              color: AppTheme.successColor,
-              size: 24,
-            ),
-        ],
+        ),
       ),
     );
   }
-}
 
-class _HistoryTab extends StatelessWidget {
-  final UserProfile profile;
-
-  const _HistoryTab({required this.profile});
-
-  @override
-  Widget build(BuildContext context) {
-    if (profile.wakeUpHistory.isEmpty) {
-      return Center(
+  Widget _buildHeader(BuildContext context, UserProfile profile) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.history,
-              size: 80,
-              color: AppTheme.textSecondary.withOpacity(0.5),
+            CircleAvatar(
+              radius: 50,
+              backgroundColor: AppTheme.primaryColor,
+              child: Text(
+                profile.name[0].toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 48,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             Text(
-              'История подъемов пока пуста',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: AppTheme.textSecondary,
-                  ),
+              profile.name,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Присоединился ${_formatDate(profile.joinDate)}',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(20),
-      itemCount: profile.wakeUpHistory.length,
-      itemBuilder: (context, index) {
-        final record = profile.wakeUpHistory[index];
-        final celebrity = celebrityVoices.firstWhere(
-          (c) => c.id == record.celebrityId,
-          orElse: () => celebrityVoices.first,
-        );
+  Widget _buildStatsCards(BuildContext context, UserProfile profile) {
+    final stats = [
+      {
+        'icon': Icons.alarm,
+        'value': profile.totalWakeUps.toString(),
+        'label': 'Всего подъемов',
+        'color': AppTheme.primaryColor,
+      },
+      {
+        'icon': Icons.check_circle,
+        'value': profile.successfulWakeUps.toString(),
+        'label': 'Успешных',
+        'color': AppTheme.successColor,
+      },
+      {
+        'icon': Icons.local_fire_department,
+        'value': profile.currentStreak.toString(),
+        'label': 'Текущая серия',
+        'color': AppTheme.warningColor,
+      },
+      {
+        'icon': Icons.emoji_events,
+        'value': profile.longestStreak.toString(),
+        'label': 'Лучшая серия',
+        'color': AppTheme.secondaryColor,
+      },
+    ];
 
-        return StaggeredListAnimation(
-          index: index,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.cardColor,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: record.onTime
-                    ? AppTheme.successColor.withOpacity(0.3)
-                    : AppTheme.warningColor.withOpacity(0.3),
+    return Row(
+      children: stats.map((stat) {
+        return Expanded(
+          child: Card(
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    stat['icon'] as IconData,
+                    size: 24,
+                    color: stat['color'] as Color,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    stat['value'] as String,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    stat['label'] as String,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 10,
+                        ),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
-            child: Row(
-              children: [
-                CelebrityAvatar(
-                  imageUrl: celebrity.imageUrl,
-                  name: celebrity.name,
-                  size: 50,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${record.date.day}.${record.date.month}.${record.date.year}',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        celebrity.name,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppTheme.secondaryColor,
-                            ),
-                      ),
-                    ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildSuccessRateSection(BuildContext context, UserProfile profile) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Процент успеха',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            SuccessRateChart(successRate: profile.successRate),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                '${profile.successRate.toStringAsFixed(1)}% успешных подъемов',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWakeUpTimeChartSection(BuildContext context, UserProfile profile) {
+    if (profile.wakeUpHistory.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'История пробуждений',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Зеленые точки = вовремя, красные = с опозданием',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppTheme.textSecondary,
                   ),
+            ),
+            const SizedBox(height: 16),
+            WakeUpTimeChart(records: profile.wakeUpHistory),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAchievementsSection(BuildContext context, UserProfile profile) {
+    final unlockedAchievements = profile.achievements.where((achievement) => achievement.isUnlocked).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Достижения',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text(
+                '${unlockedAchievements.length}/${profile.achievements.length}',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppTheme.primaryColor,
+                    ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 120,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: profile.achievements.length,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            itemBuilder: (context, index) {
+              final achievement = profile.achievements[index];
+              return _buildAchievementCard(context, achievement);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAchievementCard(BuildContext context, Achievement achievement) {
+    return Card(
+      margin: const EdgeInsets.only(right: 12),
+      color: achievement.isUnlocked ? AppTheme.cardColor : AppTheme.surfaceColor,
+      child: Container(
+        width: 100,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              achievement.icon,
+              style: TextStyle(
+                fontSize: 32,
+                color: achievement.isUnlocked ? null : Colors.grey,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              achievement.name,
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentWakeUps(BuildContext context, UserProfile profile) {
+    if (profile.wakeUpHistory.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final recentWakeUps = profile.wakeUpHistory.take(5).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            'Последние пробуждения',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...recentWakeUps.map((record) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: Icon(
+                  record.onTime ? Icons.check_circle : Icons.snooze,
+                  color: record.onTime ? AppTheme.successColor : AppTheme.warningColor,
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                title: Text(_formatDate(record.date)),
+                subtitle: Text(
+                  record.onTime
+                      ? 'Вовремя'
+                      : 'Опоздание: ${record.delayMinutes} мин',
+                ),
+                trailing: Text(
+                  '${record.wakeUpTime.hour.toString().padLeft(2, '0')}:${record.wakeUpTime.minute.toString().padLeft(2, '0')}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            )),
+      ],
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final months = [
+      'янв', 'фев', 'мар', 'апр', 'май', 'июн',
+      'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  Widget _buildLogoutButton(BuildContext context, WidgetRef ref) {
+    return Card(
+      child: InkWell(
+        onTap: () => _showLogoutDialog(context, ref),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.errorColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.logout,
+                  color: AppTheme.errorColor,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      record.onTime ? Icons.check_circle : Icons.access_time,
-                      color: record.onTime
-                          ? AppTheme.successColor
-                          : AppTheme.warningColor,
-                      size: 24,
+                    Text(
+                      'Выйти из аккаунта',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      record.onTime ? 'Вовремя' : '+${record.delayMinutes} мин',
+                      'Вы сможете войти снова в любое время',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: record.onTime
-                                ? AppTheme.successColor
-                                : AppTheme.warningColor,
-                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSecondary,
                           ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const Icon(
+                Icons.chevron_right,
+                color: AppTheme.textSecondary,
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showLogoutDialog(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Выйти из аккаунта?'),
+          content: const Text('Вы уверены, что хотите выйти? Все ваши данные сохранятся.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () async {
+                // Perform logout
+                final authService = SimpleAuthService();
+                await authService.signOut();
+
+                // Close dialog
+                if (dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop();
+                }
+
+                // Navigate back to home first
+                if (context.mounted) {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+
+                  // Now invalidate providers to reload data
+                  ref.invalidate(currentUserIdProvider);
+                  ref.invalidate(userProfileProvider);
+
+                  // Show success message
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Вы успешно вышли из аккаунта'),
+                      backgroundColor: AppTheme.successColor,
+                    ),
+                  );
+                }
+              },
+              child: const Text(
+                'Выйти',
+                style: TextStyle(color: AppTheme.errorColor),
+              ),
+            ),
+          ],
         );
       },
     );
-  }
-}
-
-class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
-  final TabBar _tabBar;
-
-  _SliverAppBarDelegate(this._tabBar);
-
-  @override
-  double get minExtent => _tabBar.preferredSize.height;
-  @override
-  double get maxExtent => _tabBar.preferredSize.height;
-
-  @override
-  Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(
-      color: AppTheme.backgroundColor,
-      child: _tabBar,
-    );
-  }
-
-  @override
-  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
-    return false;
   }
 }

@@ -34,9 +34,35 @@ class Achievement {
       unlockedDate: unlockedDate ?? this.unlockedDate,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'description': description,
+      'icon': icon,
+      'required_count': requiredCount,
+      'category': category,
+    };
+  }
+
+  factory Achievement.fromJson(Map<String, dynamic> json, {bool isUnlocked = false, DateTime? unlockedDate}) {
+    return Achievement(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      description: json['description'] as String,
+      icon: json['icon'] as String,
+      requiredCount: json['required_count'] as int,
+      category: json['category'] as String,
+      isUnlocked: isUnlocked,
+      unlockedDate: unlockedDate,
+    );
+  }
 }
 
 class WakeUpRecord {
+  final String? id;
+  final String? userId;
   final DateTime date;
   final DateTime alarmTime;
   final DateTime wakeUpTime;
@@ -45,6 +71,8 @@ class WakeUpRecord {
   final bool onTime;
 
   const WakeUpRecord({
+    this.id,
+    this.userId,
     required this.date,
     required this.alarmTime,
     required this.wakeUpTime,
@@ -56,9 +84,36 @@ class WakeUpRecord {
   int get delayMinutes {
     return wakeUpTime.difference(alarmTime).inMinutes;
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'user_id': userId,
+      'date': date.toIso8601String().split('T')[0],
+      'alarm_time': alarmTime.toIso8601String(),
+      'wake_up_time': wakeUpTime.toIso8601String(),
+      'alarm_id': alarmId,
+      'celebrity_id': celebrityId,
+      'on_time': onTime,
+    };
+  }
+
+  factory WakeUpRecord.fromJson(Map<String, dynamic> json) {
+    return WakeUpRecord(
+      id: json['id'] as String?,
+      userId: json['user_id'] as String?,
+      date: DateTime.parse(json['date'] as String),
+      alarmTime: DateTime.parse(json['alarm_time'] as String),
+      wakeUpTime: DateTime.parse(json['wake_up_time'] as String),
+      alarmId: json['alarm_id'] as String,
+      celebrityId: json['celebrity_id'] as String,
+      onTime: json['on_time'] as bool,
+    );
+  }
 }
 
 class UserProfile {
+  final String? id;
   final String name;
   final String avatarUrl;
   final DateTime joinDate;
@@ -72,6 +127,7 @@ class UserProfile {
   final String? currentSubscriptionId;
 
   const UserProfile({
+    this.id,
     required this.name,
     required this.avatarUrl,
     required this.joinDate,
@@ -91,17 +147,18 @@ class UserProfile {
   }
 
   int get unlockedAchievementsCount {
-    return achievements.where((a) => a.isUnlocked).length;
+    return achievements.where((achievement) => achievement.isUnlocked).length;
   }
 
   List<Achievement> get recentAchievements {
     return achievements
-        .where((a) => a.isUnlocked)
+        .where((achievement) => achievement.isUnlocked)
         .toList()
       ..sort((a, b) => b.unlockedDate!.compareTo(a.unlockedDate!));
   }
 
   UserProfile copyWith({
+    String? id,
     String? name,
     String? avatarUrl,
     DateTime? joinDate,
@@ -115,6 +172,7 @@ class UserProfile {
     String? currentSubscriptionId,
   }) {
     return UserProfile(
+      id: id ?? this.id,
       name: name ?? this.name,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       joinDate: joinDate ?? this.joinDate,
@@ -126,6 +184,42 @@ class UserProfile {
       achievements: achievements ?? this.achievements,
       wakeUpHistory: wakeUpHistory ?? this.wakeUpHistory,
       currentSubscriptionId: currentSubscriptionId ?? this.currentSubscriptionId,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'avatar_url': avatarUrl,
+      'join_date': joinDate.toIso8601String(),
+      'total_wake_ups': totalWakeUps,
+      'successful_wake_ups': successfulWakeUps,
+      'current_streak': currentStreak,
+      'longest_streak': longestStreak,
+      'current_subscription_id': currentSubscriptionId,
+    };
+  }
+
+  factory UserProfile.fromJson(
+    Map<String, dynamic> json, {
+    List<String>? unlockedCelebrities,
+    List<Achievement>? achievements,
+    List<WakeUpRecord>? wakeUpHistory,
+  }) {
+    return UserProfile(
+      id: json['id'] as String?,
+      name: json['name'] as String,
+      avatarUrl: json['avatar_url'] as String? ?? '',
+      joinDate: DateTime.parse(json['join_date'] as String),
+      totalWakeUps: json['total_wake_ups'] as int? ?? 0,
+      successfulWakeUps: json['successful_wake_ups'] as int? ?? 0,
+      currentStreak: json['current_streak'] as int? ?? 0,
+      longestStreak: json['longest_streak'] as int? ?? 0,
+      unlockedCelebrities: unlockedCelebrities ?? [],
+      achievements: achievements ?? [],
+      wakeUpHistory: wakeUpHistory ?? [],
+      currentSubscriptionId: json['current_subscription_id'] as String?,
     );
   }
 }
@@ -215,49 +309,3 @@ final List<Achievement> allAchievements = [
     unlockedDate: DateTime(2024, 11, 3),
   ),
 ];
-
-// Пример профиля пользователя
-final UserProfile mockUserProfile = UserProfile(
-  name: 'Александр',
-  avatarUrl: '',
-  joinDate: DateTime(2024, 10, 1),
-  totalWakeUps: 42,
-  successfulWakeUps: 38,
-  currentStreak: 7,
-  longestStreak: 12,
-  unlockedCelebrities: [
-    'arnold',
-    'morgan_freeman',
-    'elon_musk',
-    'oprah',
-    'david_attenborough',
-  ],
-  achievements: allAchievements,
-  wakeUpHistory: [
-    WakeUpRecord(
-      date: DateTime.now().subtract(const Duration(days: 0)),
-      alarmTime: DateTime.now().subtract(const Duration(days: 0, hours: 16, minutes: 30)),
-      wakeUpTime: DateTime.now().subtract(const Duration(days: 0, hours: 16, minutes: 28)),
-      alarmId: '1',
-      celebrityId: 'arnold',
-      onTime: true,
-    ),
-    WakeUpRecord(
-      date: DateTime.now().subtract(const Duration(days: 1)),
-      alarmTime: DateTime.now().subtract(const Duration(days: 1, hours: 16, minutes: 30)),
-      wakeUpTime: DateTime.now().subtract(const Duration(days: 1, hours: 16, minutes: 32)),
-      alarmId: '1',
-      celebrityId: 'morgan_freeman',
-      onTime: true,
-    ),
-    WakeUpRecord(
-      date: DateTime.now().subtract(const Duration(days: 2)),
-      alarmTime: DateTime.now().subtract(const Duration(days: 2, hours: 16, minutes: 30)),
-      wakeUpTime: DateTime.now().subtract(const Duration(days: 2, hours: 16, minutes: 45)),
-      alarmId: '1',
-      celebrityId: 'arnold',
-      onTime: false,
-    ),
-  ],
-  currentSubscriptionId: 'premium',
-);

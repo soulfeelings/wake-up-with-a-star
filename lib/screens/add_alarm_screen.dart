@@ -1,75 +1,64 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/alarm.dart';
 import '../models/celebrity_voice.dart';
+import '../providers/alarm_provider.dart';
+import '../services/simple_auth_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/celebrity_avatar.dart';
-import '../widgets/diagonal_time_picker.dart';
 import 'voice_selection_screen.dart';
+import 'audio_track_selection_screen.dart';
 
-class AddAlarmScreen extends StatefulWidget {
+class AddAlarmScreen extends ConsumerStatefulWidget {
   final Alarm? alarm;
 
   const AddAlarmScreen({super.key, this.alarm});
 
   @override
-  State<AddAlarmScreen> createState() => _AddAlarmScreenState();
+  ConsumerState<AddAlarmScreen> createState() => _AddAlarmScreenState();
 }
 
-class _AddAlarmScreenState extends State<AddAlarmScreen> {
-  late TimeOfDay selectedTime;
+class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
+  final SimpleAuthService _authService = SimpleAuthService();
+
   late TextEditingController labelController;
   late Set<int> selectedDays;
   late String selectedVoiceId;
+  String? selectedAudioVariantId;
   late double volume;
+  bool _isSaving = false;
+  bool _hasPremium = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.alarm != null) {
-      selectedTime = TimeOfDay.fromDateTime(widget.alarm!.time);
       labelController = TextEditingController(text: widget.alarm!.label);
       selectedDays = widget.alarm!.repeatDays.toSet();
       selectedVoiceId = widget.alarm!.voiceId;
+      selectedAudioVariantId = widget.alarm!.audioVariantId;
       volume = widget.alarm!.volume.toDouble();
     } else {
-      selectedTime = TimeOfDay.now();
       labelController = TextEditingController();
       selectedDays = {};
       selectedVoiceId = celebrityVoices.first.id;
+      selectedAudioVariantId = null;
       volume = 50;
     }
+    _loadPremiumStatus();
+  }
+
+  Future<void> _loadPremiumStatus() async {
+    // TODO: Load actual premium status from user profile
+    // For now, set to false
+    setState(() {
+      _hasPremium = false;
+    });
   }
 
   @override
   void dispose() {
     labelController.dispose();
     super.dispose();
-  }
-
-  Future<void> _selectTime() async {
-    final time = await showTimePicker(
-      context: context,
-      initialTime: selectedTime,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            timePickerTheme: TimePickerThemeData(
-              backgroundColor: AppTheme.surfaceColor,
-              hourMinuteTextColor: AppTheme.textPrimary,
-              dialHandColor: AppTheme.primaryColor,
-              dialBackgroundColor: AppTheme.cardColor,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (time != null) {
-      setState(() {
-        selectedTime = time;
-      });
-    }
   }
 
   Future<void> _selectVoice() async {
@@ -85,103 +74,236 @@ class _AddAlarmScreenState extends State<AddAlarmScreen> {
     if (voiceId != null) {
       setState(() {
         selectedVoiceId = voiceId;
+        // Reset audio variant when changing celebrity
+        selectedAudioVariantId = null;
       });
     }
   }
 
-  void _saveAlarm() {
-    final now = DateTime.now();
-    final alarmTime = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      selectedTime.hour,
-      selectedTime.minute,
+  Future<void> _selectAudioTrack() async {
+    final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
+
+    final audioVariantId = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AudioTrackSelectionScreen(
+          celebrity: celebrity,
+          selectedAudioVariantId: selectedAudioVariantId,
+          hasPremium: _hasPremium,
+        ),
+      ),
     );
 
+    if (audioVariantId != null) {
+      setState(() {
+        selectedAudioVariantId = audioVariantId;
+      });
+    }
+  }
+
+  Future<void> _saveAlarm() async {
+    if (_isSaving) return;
+
+    final userId = await _authService.getCurrentUserId();
+    if (userId == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ошибка: пользователь не авторизован'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() => _isSaving = true);
+
+    // Get wake up time from selected celebrity
+    final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
+    final alarmTime = celebrity.todayWakeUpDateTime;
+
     final alarm = Alarm(
-      id: widget.alarm?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      id: widget.alarm?.id ?? '',
       time: alarmTime,
-      label: labelController.text,
+      label: labelController.text.isEmpty ? celebrity.name : labelController.text,
       isEnabled: widget.alarm?.isEnabled ?? true,
       repeatDays: selectedDays.toList()..sort(),
       voiceId: selectedVoiceId,
+      audioVariantId: selectedAudioVariantId,
       volume: volume.toInt(),
+      userId: userId,
     );
 
-    Navigator.pop(context, alarm);
+    try {
+      if (widget.alarm != null) {
+        // Обновление существующего будильника
+        final updates = {
+          'time': '${alarm.time.hour.toString().padLeft(2, '0')}:${alarm.time.minute.toString().padLeft(2, '0')}:00',
+          'label': alarm.label,
+          'repeat_days': alarm.repeatDays,
+          'voice_id': alarm.voiceId,
+          'volume': alarm.volume,
+        };
+
+        // Добавляем audio_variant_id только если он не null
+        if (alarm.audioVariantId != null) {
+          updates['audio_variant_id'] = alarm.audioVariantId!;
+        }
+
+        await ref.read(alarmsProvider.notifier).updateAlarm(alarm.id, updates);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Будильник обновлён'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pop(context);
+        }
+      } else {
+        // Создание нового будильника
+        await ref.read(alarmsProvider.notifier).createAlarm(alarm);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Будильник создан'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pop(context);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Ошибка: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _showDeleteDialog() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Удалить будильник?'),
+          content: const Text('Это действие нельзя отменить.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.errorColor,
+              ),
+              child: const Text('Удалить'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && widget.alarm != null) {
+      setState(() => _isSaving = true);
+      try {
+        await ref.read(alarmsProvider.notifier).deleteAlarm(widget.alarm!.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Будильник удалён'),
+              backgroundColor: AppTheme.successColor,
+            ),
+          );
+          Navigator.pop(context);
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Ошибка при удалении: $e'),
+              backgroundColor: AppTheme.errorColor,
+            ),
+          );
+        }
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final voice = celebrityVoices.firstWhere((v) => v.id == selectedVoiceId);
+    final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
     const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.alarm == null ? 'Новый будильник' : 'Изменить будильник'),
+        title: Text(widget.alarm == null ? 'Выбрать знаменитость' : 'Изменить будильник'),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          TextButton(
-            onPressed: _saveAlarm,
-            child: const Text(
-              'Сохранить',
-              style: TextStyle(
-                color: AppTheme.primaryColor,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+          if (widget.alarm != null)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _isSaving ? null : _showDeleteDialog,
+              tooltip: 'Удалить будильник',
             ),
+          TextButton(
+            onPressed: _isSaving ? null : _saveAlarm,
+            child: _isSaving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
+                    ),
+                  )
+                : const Text(
+                    'Сохранить',
+                    style: TextStyle(
+                      color: AppTheme.primaryColor,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
           ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // Виджет выбора времени с диагональным разделителем
-          Container(
-            decoration: BoxDecoration(
-              color: AppTheme.cardColor,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              children: [
-                const SizedBox(height: 24),
-                Text(
-                  '${selectedTime.hour.toString().padLeft(2, '0')} ${selectedTime.minute.toString().padLeft(2, '0')}',
-                  style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        fontSize: 56,
-                        color: AppTheme.textPrimary,
-                        fontWeight: FontWeight.w300,
-                        letterSpacing: 8,
-                      ),
-                ),
-                const SizedBox(height: 24),
-                DiagonalTimePicker(
-                  initialTime: selectedTime,
-                  onTimeChanged: (time) {
-                    setState(() {
-                      selectedTime = time;
-                    });
-                  },
-                ),
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
+          // Celebrity card with wake up time
+          _buildCelebrityCard(celebrity),
           const SizedBox(height: 24),
+
+          // Audio track selection
+          _buildAudioTrackSelector(celebrity),
+          const SizedBox(height: 24),
+
+          // Label
           TextField(
             controller: labelController,
-            decoration: const InputDecoration(
-              labelText: 'Название',
-              hintText: 'Например: Утренняя пробежка',
-              prefixIcon: Icon(Icons.label_outline),
+            decoration: InputDecoration(
+              labelText: 'Встаем с ${celebrity.name}',
+              hintText: 'Введите название (опционально)',
+              prefixIcon: const Icon(Icons.label_outline),
             ),
           ),
           const SizedBox(height: 24),
+
+          // Repeat days
           Text(
             'Повтор',
             style: Theme.of(context).textTheme.titleLarge,
@@ -213,47 +335,8 @@ class _AddAlarmScreenState extends State<AddAlarmScreen> {
             }),
           ),
           const SizedBox(height: 24),
-          Text(
-            'Голос знаменитости',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: InkWell(
-              onTap: _selectVoice,
-              borderRadius: BorderRadius.circular(20),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    CelebrityAvatar(
-                      imageUrl: voice.imageUrl,
-                      name: voice.name,
-                      size: 50,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            voice.name,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            voice.description,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
+
+          // Volume
           Text(
             'Громкость: ${volume.toInt()}%',
             style: Theme.of(context).textTheme.titleLarge,
@@ -273,6 +356,350 @@ class _AddAlarmScreenState extends State<AddAlarmScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCelebrityCard(CelebrityVoice celebrity) {
+    return GestureDetector(
+      onTap: _selectVoice,
+      child: Container(
+        height: 280,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.primaryColor.withOpacity(0.3),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Celebrity image
+              _buildCelebrityImage(celebrity),
+
+              // Gradient overlay
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withOpacity(0.3),
+                      Colors.black.withOpacity(0.85),
+                    ],
+                    stops: const [0.0, 0.4, 1.0],
+                  ),
+                ),
+              ),
+
+              // Content
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top badge
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withOpacity(0.9),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            celebrity.category,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.swap_horiz,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Изменить',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const Spacer(),
+
+                    // Celebrity info
+                    Text(
+                      celebrity.name,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      celebrity.description,
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.9),
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Wake up time - prominent display
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.successColor.withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.alarm,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Встаёт каждый день в',
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.9),
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                celebrity.wakeUpTime,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCelebrityImage(CelebrityVoice celebrity) {
+    if (celebrity.imageUrl.startsWith('http')) {
+      return Image.network(
+        celebrity.imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(celebrity),
+      );
+    } else if (celebrity.imageUrl.startsWith('assets/') ||
+               celebrity.imageUrl.contains('alarm_app/assets/')) {
+      final assetPath = celebrity.imageUrl.replaceFirst('alarm_app/', '');
+      return Image.asset(
+        assetPath,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(celebrity),
+      );
+    } else {
+      return _buildPlaceholder(celebrity);
+    }
+  }
+
+  Widget _buildPlaceholder(CelebrityVoice celebrity) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppTheme.primaryColor.withOpacity(0.8),
+            AppTheme.secondaryColor.withOpacity(0.8),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          celebrity.name.split(' ').map((n) => n[0]).take(2).join(),
+          style: const TextStyle(
+            fontSize: 80,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAudioTrackSelector(CelebrityVoice celebrity) {
+    // Find selected audio variant
+    AudioVariant? selectedVariant;
+    if (selectedAudioVariantId != null) {
+      try {
+        selectedVariant = celebrity.audioVariants.firstWhere(
+          (v) => v.id == selectedAudioVariantId,
+        );
+      } catch (_) {
+        selectedVariant = null;
+      }
+    }
+
+    final freeTracksCount = celebrity.audioVariants.where((v) => !v.isPremium).length;
+    final premiumTracksCount = celebrity.audioVariants.where((v) => v.isPremium).length;
+
+    return GestureDetector(
+      onTap: _selectAudioTrack,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppTheme.primaryColor.withOpacity(0.3),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            // Icon
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.audiotrack,
+                color: AppTheme.primaryColor,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 16),
+
+            // Info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Аудиодорожка',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  if (selectedVariant != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selectedVariant.title,
+                            style: TextStyle(
+                              color: AppTheme.successColor,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        if (selectedVariant.isPremium)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.amber.shade600,
+                                  Colors.orange.shade700,
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'PRO',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                      ],
+                    )
+                  else
+                    Text(
+                      'Не выбрана (по умолчанию)',
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$freeTracksCount бесплатных, $premiumTracksCount премиум',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Arrow
+            Icon(
+              Icons.chevron_right,
+              color: AppTheme.textSecondary,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,116 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/alarm.dart';
-import '../widgets/alarm_card.dart';
+import '../models/celebrity_voice.dart';
+import '../providers/alarm_provider.dart';
+import '../widgets/celebrity_alarm_card.dart';
 import '../widgets/staggered_animation.dart';
+import '../widgets/skeleton_loader.dart';
 import '../theme/app_theme.dart';
+import 'alarm_creation_flow_screen.dart';
 import 'add_alarm_screen.dart';
 import 'profile_screen.dart';
+import 'settings_screen.dart';
 import 'alarm_ringing_screen.dart';
+import 'voice_selection_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alarmsAsync = ref.watch(alarmsProvider);
 
-class _HomeScreenState extends State<HomeScreen> {
-  List<Alarm> alarms = [
-    Alarm(
-      id: '1',
-      time: DateTime(2024, 1, 1, 7, 30),
-      label: 'Утренняя пробежка',
-      isEnabled: true,
-      repeatDays: [0, 1, 2, 3, 4],
-      voiceId: 'arnold',
-    ),
-    Alarm(
-      id: '2',
-      time: DateTime(2024, 1, 1, 12, 0),
-      label: 'Обед',
-      isEnabled: false,
-      repeatDays: [0, 1, 2, 3, 4, 5, 6],
-      voiceId: 'morgan_freeman',
-    ),
-    Alarm(
-      id: '3',
-      time: DateTime(2024, 1, 1, 22, 0),
-      label: 'Время спать',
-      isEnabled: true,
-      repeatDays: [],
-      voiceId: 'david_attenborough',
-    ),
-  ];
-
-  void _toggleAlarm(String id, bool value) {
-    setState(() {
-      final index = alarms.indexWhere((a) => a.id == id);
-      if (index != -1) {
-        alarms[index] = alarms[index].copyWith(isEnabled: value);
-      }
-    });
-  }
-
-  void _editAlarm(Alarm alarm) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AddAlarmScreen(alarm: alarm),
-      ),
-    ).then((updatedAlarm) {
-      if (updatedAlarm != null && updatedAlarm is Alarm) {
-        setState(() {
-          final index = alarms.indexWhere((a) => a.id == updatedAlarm.id);
-          if (index != -1) {
-            alarms[index] = updatedAlarm;
-          }
-        });
-      }
-    });
-  }
-
-  void _addAlarm() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const AddAlarmScreen(),
-      ),
-    ).then((newAlarm) {
-      if (newAlarm != null && newAlarm is Alarm) {
-        setState(() {
-          alarms.add(newAlarm);
-        });
-      }
-    });
-  }
-
-  void _testAlarm(Alarm alarm) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AlarmRingingScreen(alarm: alarm),
-      ),
-    ).then((result) {
-      if (result != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              result == 'dismiss'
-                  ? 'Будильник выключен'
-                  : 'Будильник отложен на 5 минут',
-            ),
-            backgroundColor: result == 'dismiss'
-                ? AppTheme.successColor
-                : AppTheme.warningColor,
-          ),
-        );
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -119,6 +30,17 @@ class _HomeScreenState extends State<HomeScreen> {
             floating: false,
             pinned: true,
             actions: [
+              IconButton(
+                icon: const Icon(Icons.settings),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const SettingsScreen(),
+                    ),
+                  );
+                },
+              ),
               IconButton(
                 icon: const Icon(Icons.person),
                 onPressed: () {
@@ -142,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ).createShader(bounds),
                 child: Text(
-                  'Celebrity Alarm',
+                  'Wake up with a star',
                   style: GoogleFonts.righteous(
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
@@ -165,67 +87,419 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            sliver: alarms.isEmpty
-                ? SliverFillRemaining(
-                    child: Center(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0.0, end: 1.0),
-                        duration: const Duration(milliseconds: 800),
-                        builder: (context, value, child) {
-                          return Opacity(
-                            opacity: value,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Transform.scale(
-                                  scale: value,
-                                  child: Icon(
-                                    Icons.alarm_add,
-                                    size: 80,
-                                    color: AppTheme.textSecondary.withOpacity(value),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'Нет будильников',
-                                  style: Theme.of(context).textTheme.headlineMedium,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Нажмите + чтобы добавить',
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  )
-                : SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final alarm = alarms[index];
-                        return StaggeredListAnimation(
-                          index: index,
-                          child: AlarmCard(
-                            alarm: alarm,
-                            onTap: () => _editAlarm(alarm),
-                            onToggle: (value) => _toggleAlarm(alarm.id, value),
-                            onTest: () => _testAlarm(alarm),
-                          ),
-                        );
-                      },
-                      childCount: alarms.length,
-                    ),
+            sliver: alarmsAsync.when(
+              data: (alarms) {
+                // Если нет будильников - показываем каталог звезд
+                if (alarms.isEmpty) {
+                  return _buildCelebrityCatalog(context, ref);
+                }
+
+                return SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final alarm = alarms[index];
+                      return StaggeredListAnimation(
+                        index: index,
+                        child: CelebrityAlarmCard(
+                          alarm: alarm,
+                          onTap: () => _editAlarm(context, ref, alarm),
+                          onToggle: (value) => _toggleAlarm(ref, alarm.id, value),
+                          onTest: () => _testAlarm(context, alarm),
+                        ),
+                      );
+                    },
+                    childCount: alarms.length,
                   ),
+                );
+              },
+              loading: () => const SliverToBoxAdapter(
+                child: AlarmListSkeleton(itemCount: 5),
+              ),
+              error: (error, stack) => SliverFillRemaining(
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        size: 80,
+                        color: AppTheme.errorColor,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Ошибка загрузки будильников',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        error.toString(),
+                        style: Theme.of(context).textTheme.bodyMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () {
+                          ref.invalidate(alarmsProvider);
+                        },
+                        child: const Text('Повторить'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addAlarm,
-        icon: const Icon(Icons.add),
-        label: const Text('Добавить будильник'),
+      floatingActionButton: alarmsAsync.when(
+        data: (alarms) {
+          // Если есть будильники - показываем две кнопки
+          if (alarms.isNotEmpty) {
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                // Кнопка каталога
+                FloatingActionButton(
+                  heroTag: 'catalog_fab',
+                  onPressed: () => _showCatalog(context, ref),
+                  child: const Icon(Icons.grid_view),
+                ),
+                const SizedBox(width: 16),
+                // Кнопка добавления
+                FloatingActionButton.extended(
+                  heroTag: 'add_fab',
+                  onPressed: () => _addAlarm(context, ref),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Добавить будильник'),
+                ),
+              ],
+            );
+          }
+          // Если нет будильников - только кнопка добавления
+          return FloatingActionButton.extended(
+            onPressed: () => _addAlarm(context, ref),
+            icon: const Icon(Icons.add),
+            label: const Text('Добавить будильник'),
+          );
+        },
+        loading: () => FloatingActionButton.extended(
+          onPressed: () => _addAlarm(context, ref),
+          icon: const Icon(Icons.add),
+          label: const Text('Добавить будильник'),
+        ),
+        error: (_, __) => FloatingActionButton.extended(
+          onPressed: () => _addAlarm(context, ref),
+          icon: const Icon(Icons.add),
+          label: const Text('Добавить будильник'),
+        ),
+      ),
+    );
+  }
+
+  void _editAlarm(BuildContext context, WidgetRef ref, Alarm alarm) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddAlarmScreen(alarm: alarm),
+      ),
+    ).then((_) {
+      // Refresh alarms after editing
+      ref.invalidate(alarmsProvider);
+    });
+  }
+
+  void _addAlarm(BuildContext context, WidgetRef ref) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AlarmCreationFlowScreen(),
+      ),
+    ).then((_) {
+      // Refresh alarms after adding
+      ref.invalidate(alarmsProvider);
+    });
+  }
+
+  Future<void> _toggleAlarm(WidgetRef ref, String alarmId, bool value) async {
+    try {
+      await ref.read(alarmsProvider.notifier).toggleAlarm(alarmId, value);
+    } catch (e) {
+      print('Error toggling alarm: $e');
+    }
+  }
+
+  void _testAlarm(BuildContext context, Alarm alarm) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AlarmRingingScreen(alarm: alarm),
+      ),
+    ).then((result) {
+      if (result != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result == 'dismiss'
+                  ? 'Будильник выключен'
+                  : 'Будильник отложен на 5 минут',
+            ),
+            backgroundColor: result == 'dismiss'
+                ? AppTheme.successColor
+                : AppTheme.warningColor,
+          ),
+        );
+      }
+    });
+  }
+
+  void _showCatalog(BuildContext context, WidgetRef ref) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const VoiceSelectionScreen(
+          selectedVoiceId: '',
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCelebrityCatalog(BuildContext context, WidgetRef ref) {
+    final groupedVoices = <String, List<CelebrityVoice>>{};
+    for (var voice in celebrityVoices) {
+      groupedVoices.putIfAbsent(voice.category, () => []).add(voice);
+    }
+
+    final allItems = <Widget>[];
+    var itemIndex = 0;
+
+    for (var entry in groupedVoices.entries) {
+      // Заголовок категории
+      allItems.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          child: Text(
+            entry.key,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: AppTheme.secondaryColor,
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+        ),
+      );
+
+      // Карточки звезд
+      for (var voice in entry.value) {
+        allItems.add(
+          StaggeredListAnimation(
+            index: itemIndex++,
+            child: _CelebrityCard(
+              voice: voice,
+              onTap: () => _selectCelebrity(context, ref, voice),
+            ),
+          ),
+        );
+      }
+    }
+
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) => allItems[index],
+        childCount: allItems.length,
+      ),
+    );
+  }
+
+  void _selectCelebrity(BuildContext context, WidgetRef ref, CelebrityVoice celebrity) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AlarmCreationFlowScreen(),
+      ),
+    ).then((_) {
+      ref.invalidate(alarmsProvider);
+    });
+  }
+}
+
+class _CelebrityCard extends StatelessWidget {
+  final CelebrityVoice voice;
+  final VoidCallback onTap;
+
+  const _CelebrityCard({
+    required this.voice,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        height: 200,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.primaryColor.withOpacity(0.2),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Celebrity image
+              _buildCelebrityImage(voice),
+
+              // Gradient overlay
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withOpacity(0.3),
+                      Colors.black.withOpacity(0.85),
+                    ],
+                    stops: const [0.0, 0.4, 1.0],
+                  ),
+                ),
+              ),
+
+              // Content
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryColor.withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        voice.category,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+
+                    const Spacer(),
+
+                    // Celebrity info
+                    Text(
+                      voice.name,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      voice.description,
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.9),
+                        fontSize: 14,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Wake up time
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.successColor.withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.alarm,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Встаёт в ${voice.wakeUpTime}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCelebrityImage(CelebrityVoice celebrity) {
+    if (celebrity.imageUrl.startsWith('http')) {
+      return Image.network(
+        celebrity.imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(celebrity),
+      );
+    } else if (celebrity.imageUrl.startsWith('assets/') ||
+               celebrity.imageUrl.contains('alarm_app/assets/')) {
+      final assetPath = celebrity.imageUrl.replaceFirst('alarm_app/', '');
+      return Image.asset(
+        assetPath,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(celebrity),
+      );
+    } else {
+      return _buildPlaceholder(celebrity);
+    }
+  }
+
+  Widget _buildPlaceholder(CelebrityVoice celebrity) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppTheme.primaryColor.withOpacity(0.8),
+            AppTheme.secondaryColor.withOpacity(0.8),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          celebrity.name.split(' ').map((n) => n[0]).take(2).join(),
+          style: const TextStyle(
+            fontSize: 60,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
       ),
     );
   }

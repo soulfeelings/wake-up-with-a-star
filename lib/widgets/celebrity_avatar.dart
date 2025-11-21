@@ -39,6 +39,7 @@ class CelebrityAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isNetworkImage = imageUrl.startsWith('http://') || imageUrl.startsWith('https://');
+    final isAssetImage = imageUrl.startsWith('assets/') || imageUrl.contains('alarm_app/assets/');
     final color = _getColorFromName(name);
 
     Widget avatarContent;
@@ -63,6 +64,26 @@ class CelebrityAvatar extends StatelessWidget {
               if (loadingProgress == null) return child;
               return _buildPlaceholder(color);
             },
+          ),
+        ),
+      );
+    } else if (isAssetImage) {
+      // Используем локальное изображение из assets
+      final assetPath = imageUrl.replaceFirst('alarm_app/', '');
+      avatarContent = Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size / 4),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(size / 4),
+          child: Image.asset(
+            assetPath,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => _buildPlaceholder(color),
           ),
         ),
       );
