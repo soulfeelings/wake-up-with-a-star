@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'dart:async';
 import '../models/alarm.dart';
 import '../models/celebrity_voice.dart';
 import '../providers/alarm_provider.dart';
@@ -7,6 +9,7 @@ import '../services/simple_auth_service.dart';
 import '../theme/app_theme.dart';
 import 'voice_selection_screen.dart';
 import 'audio_track_selection_screen.dart';
+import '../widgets/diagonal_time_picker.dart';
 
 class AddAlarmScreen extends ConsumerStatefulWidget {
   final Alarm? alarm;
@@ -19,14 +22,18 @@ class AddAlarmScreen extends ConsumerStatefulWidget {
 
 class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
   final SimpleAuthService _authService = SimpleAuthService();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  Timer? _volumeDebounceTimer;
 
   late TextEditingController labelController;
   late Set<int> selectedDays;
   late String selectedVoiceId;
   String? selectedAudioVariantId;
   late double volume;
+  late TimeOfDay selectedTime;
   bool _isSaving = false;
   bool _hasPremium = false;
+  bool _showTimePicker = false;
 
   @override
   void initState() {
@@ -37,12 +44,16 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
       selectedVoiceId = widget.alarm!.voiceId;
       selectedAudioVariantId = widget.alarm!.audioVariantId;
       volume = widget.alarm!.volume.toDouble();
+      selectedTime = TimeOfDay(hour: widget.alarm!.time.hour, minute: widget.alarm!.time.minute);
     } else {
       labelController = TextEditingController();
       selectedDays = {};
       selectedVoiceId = celebrityVoices.first.id;
       selectedAudioVariantId = null;
       volume = 50;
+      // По умолчанию используем время знаменитости
+      final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
+      selectedTime = TimeOfDay(hour: celebrity.todayWakeUpDateTime.hour, minute: celebrity.todayWakeUpDateTime.minute);
     }
     _loadPremiumStatus();
   }
@@ -58,6 +69,8 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
   @override
   void dispose() {
     labelController.dispose();
+    _audioPlayer.dispose();
+    _volumeDebounceTimer?.cancel();
     super.dispose();
   }
 
@@ -105,23 +118,35 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
     if (_isSaving) return;
 
     final userId = await _authService.getCurrentUserId();
-    if (userId == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ошибка: пользователь не авторизован'),
-            backgroundColor: Colors.red,
-          ),
-        );
+
+    // Проверяем, не пытается ли пользователь использовать премиум трек без подписки
+    if (selectedAudioVariantId != null && userId == null) {
+      final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
+      final selectedVariant = celebrity.audioVariants.firstWhere(
+        (v) => v.id == selectedAudioVariantId,
+        orElse: () => celebrity.audioVariants.first,
+      );
+
+      if (selectedVariant.isPremium) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Войдите в аккаунт и оформите подписку для использования премиум треков'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
       }
-      return;
     }
 
     setState(() => _isSaving = true);
 
     // Get wake up time from selected celebrity
     final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
-    final alarmTime = celebrity.todayWakeUpDateTime;
+    // Используем выбранное время пользователем
+    final now = DateTime.now();
+    final alarmTime = DateTime(now.year, now.month, now.day, selectedTime.hour, selectedTime.minute);
 
     final alarm = Alarm(
       id: widget.alarm?.id ?? '',
@@ -132,7 +157,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
       voiceId: selectedVoiceId,
       audioVariantId: selectedAudioVariantId,
       volume: volume.toInt(),
-      userId: userId,
+      userId: userId ?? '',
     );
 
     try {
@@ -240,6 +265,50 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
     }
   }
 
+  Future<void> _playVolumePreview() async {
+    // Отменяем предыдущий таймер если он был
+    _volumeDebounceTimer?.cancel();
+
+    // Получаем путь к аудиофайлу
+    final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
+    String audioPath;
+
+    if (selectedAudioVariantId != null) {
+      try {
+        final audioVariant = celebrity.audioVariants.firstWhere(
+          (v) => v.id == selectedAudioVariantId,
+        );
+        audioPath = audioVariant.audioPath;
+      } catch (_) {
+        // Если вариант не найден, используем первый доступный
+        final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
+        audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+      }
+    } else {
+      // Используем первую бесплатную аудиодорожку по умолчанию
+      final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
+      audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+    }
+
+    try {
+      // Останавливаем текущее воспроизведение
+      await _audioPlayer.stop();
+
+      // Устанавливаем громкость
+      await _audioPlayer.setVolume(volume / 100.0);
+
+      // Воспроизводим аудио
+      await _audioPlayer.play(AssetSource(audioPath.replaceFirst('assets/', '')));
+
+      // Автоматически останавливаем через 3 секунды
+      _volumeDebounceTimer = Timer(const Duration(seconds: 3), () async {
+        await _audioPlayer.stop();
+      });
+    } catch (e) {
+      print('Error playing volume preview: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
@@ -292,6 +361,33 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
           _buildAudioTrackSelector(celebrity),
           const SizedBox(height: 24),
 
+          // Time picker toggle button
+          _buildTimePickerToggle(),
+          const SizedBox(height: 16),
+
+          // Time picker (collapsible)
+          if (_showTimePicker)
+            Container(
+              margin: const EdgeInsets.only(bottom: 24),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppTheme.primaryColor.withOpacity(0.3),
+                  width: 1,
+                ),
+              ),
+              child: DiagonalTimePicker(
+                initialTime: selectedTime,
+                onTimeChanged: (time) {
+                  setState(() {
+                    selectedTime = time;
+                  });
+                },
+              ),
+            ),
+
           // Label
           TextField(
             controller: labelController,
@@ -337,9 +433,18 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
           const SizedBox(height: 24),
 
           // Volume
-          Text(
-            'Громкость: ${volume.toInt()}%',
-            style: Theme.of(context).textTheme.titleLarge,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Громкость: ${volume.toInt()}%',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Icon(
+                volume > 66 ? Icons.volume_up : volume > 33 ? Icons.volume_down : Icons.volume_mute,
+                color: AppTheme.primaryColor,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Slider(
@@ -349,9 +454,48 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
             divisions: 20,
             activeColor: AppTheme.primaryColor,
             inactiveColor: AppTheme.surfaceColor,
-            onChanged: (value) {
+            onChanged: (value) async {
               setState(() {
                 volume = value;
+              });
+              // Отменяем таймер автоостановки пока перетаскиваем
+              _volumeDebounceTimer?.cancel();
+
+              // Обновляем громкость в реальном времени
+              await _audioPlayer.setVolume(value / 100.0);
+
+              // Если аудио еще не играет - запускаем
+              if (_audioPlayer.state != PlayerState.playing) {
+                final celebrity = getCelebrityById(selectedVoiceId) ?? celebrityVoices.first;
+                String audioPath;
+
+                if (selectedAudioVariantId != null) {
+                  try {
+                    final audioVariant = celebrity.audioVariants.firstWhere(
+                      (v) => v.id == selectedAudioVariantId,
+                    );
+                    audioPath = audioVariant.audioPath;
+                  } catch (_) {
+                    final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
+                    audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+                  }
+                } else {
+                  final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
+                  audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+                }
+
+                try {
+                  await _audioPlayer.play(AssetSource(audioPath.replaceFirst('assets/', '')));
+                } catch (e) {
+                  print('Error playing audio: $e');
+                }
+              }
+            },
+            onChangeEnd: (value) {
+              // Когда отпускаем ползунок - запускаем таймер на 3 секунды
+              _volumeDebounceTimer?.cancel();
+              _volumeDebounceTimer = Timer(const Duration(seconds: 3), () async {
+                await _audioPlayer.stop();
               });
             },
           ),
@@ -405,28 +549,10 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Top badge
+                    // Top badge - только кнопка "Изменить"
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withOpacity(0.9),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            celebrity.category,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -461,21 +587,13 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
 
                     const Spacer(),
 
-                    // Celebrity info
+                    // Celebrity info - только имя
                     Text(
                       celebrity.name,
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
                           ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      celebrity.description,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.9),
-                        fontSize: 16,
-                      ),
                     ),
                     const SizedBox(height: 16),
 
@@ -696,6 +814,76 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
             // Arrow
             Icon(
               Icons.chevron_right,
+              color: AppTheme.textSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTimePickerToggle() {
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _showTimePicker = !_showTimePicker;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppTheme.primaryColor.withOpacity(0.3),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            // Icon
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.access_time,
+                color: AppTheme.primaryColor,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 16),
+
+            // Info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Время будильника',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}',
+                    style: TextStyle(
+                      color: AppTheme.successColor,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Arrow
+            Icon(
+              _showTimePicker ? Icons.expand_less : Icons.expand_more,
               color: AppTheme.textSecondary,
             ),
           ],

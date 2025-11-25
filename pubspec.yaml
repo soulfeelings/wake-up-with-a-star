@@ -48,6 +48,9 @@ dependencies:
   alarm: ^3.1.0
   permission_handler: ^11.0.0
 
+  # Audio playback
+  audioplayers: ^6.0.0
+
   # Charts & Statistics
   fl_chart: ^0.66.0
 
@@ -80,6 +83,9 @@ flutter:
   assets:
     - .env
     - assets/alarm.mp3
+    - assets/01 Jeremy Soule - Before the Storm.mp3
+    - assets/02 Jeremy Soule - A Chance Meeting.mp3
+    - assets/03 Jeremy Soule - Out of the Cold.mp3
     - assets/image/
 
   # An image asset can refer to one or more resolution-specific "variants", see

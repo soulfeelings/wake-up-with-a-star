@@ -3,6 +3,8 @@ import '../models/celebrity_voice.dart';
 import '../theme/app_theme.dart';
 import '../widgets/celebrity_avatar.dart';
 import '../widgets/staggered_animation.dart';
+import 'package:audioplayers/audioplayers.dart';
+import '../services/simple_auth_service.dart';
 
 class VoiceSelectionScreen extends StatefulWidget {
   final String selectedVoiceId;
@@ -18,20 +20,30 @@ class VoiceSelectionScreen extends StatefulWidget {
 
 class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> {
   late String selectedId;
+  final SimpleAuthService _authService = SimpleAuthService();
+  bool _isAuthenticated = false;
+  bool _hasPremium = false;
 
   @override
   void initState() {
     super.initState();
     selectedId = widget.selectedVoiceId;
+    _checkAuth();
+  }
+
+  Future<void> _checkAuth() async {
+    final userId = await _authService.getCurrentUserId();
+    if (mounted) {
+      setState(() {
+        _isAuthenticated = userId != null;
+        // TODO: Load actual premium status from user profile
+        _hasPremium = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final groupedVoices = <String, List<CelebrityVoice>>{};
-    for (var voice in celebrityVoices) {
-      groupedVoices.putIfAbsent(voice.category, () => []).add(voice);
-    }
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Выберите звезду'),
@@ -40,46 +52,26 @@ class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: ListView(
+      body: ListView.builder(
         padding: const EdgeInsets.all(16),
-        children: groupedVoices.entries.expand((entry) {
-          var itemIndex = 0;
-          final items = <Widget>[
-            StaggeredListAnimation(
-              index: itemIndex++,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-                child: Text(
-                  entry.key,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppTheme.secondaryColor,
-                      ),
-                ),
-              ),
+        itemCount: celebrityVoices.length,
+        itemBuilder: (context, index) {
+          final voice = celebrityVoices[index];
+          return StaggeredListAnimation(
+            index: index,
+            child: _VoiceCard(
+              voice: voice,
+              isSelected: voice.id == selectedId,
+              hasPremium: _hasPremium,
+              onTap: () {
+                setState(() {
+                  selectedId = voice.id;
+                });
+                Navigator.pop(context, voice.id);
+              },
             ),
-          ];
-
-          items.addAll(
-            entry.value.map((voice) {
-              return StaggeredListAnimation(
-                index: itemIndex++,
-                child: _VoiceCard(
-                  voice: voice,
-                  isSelected: voice.id == selectedId,
-                  onTap: () {
-                    setState(() {
-                      selectedId = voice.id;
-                    });
-                    Navigator.pop(context, voice.id);
-                  },
-                ),
-              );
-            }),
           );
-
-          items.add(const SizedBox(height: 8));
-          return items;
-        }).toList(),
+        },
       ),
     );
   }
@@ -88,11 +80,13 @@ class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> {
 class _VoiceCard extends StatefulWidget {
   final CelebrityVoice voice;
   final bool isSelected;
+  final bool hasPremium;
   final VoidCallback onTap;
 
   const _VoiceCard({
     required this.voice,
     required this.isSelected,
+    required this.hasPremium,
     required this.onTap,
   });
 
@@ -104,6 +98,9 @@ class _VoiceCardState extends State<_VoiceCard>
     with SingleTickerProviderStateMixin {
   late AnimationController _scaleController;
   late Animation<double> _scaleAnimation;
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  String? _playingAudioId;
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -115,17 +112,222 @@ class _VoiceCardState extends State<_VoiceCard>
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.98).animate(
       CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut),
     );
+
+    _audioPlayer.onPlayerComplete.listen((event) {
+      if (mounted) {
+        setState(() {
+          _playingAudioId = null;
+        });
+      }
+    });
   }
 
   @override
   void dispose() {
     _scaleController.dispose();
+    _audioPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _playAudio(AudioVariant audio) async {
+    if (_playingAudioId == audio.id) {
+      // Stop if already playing
+      await _audioPlayer.stop();
+      setState(() {
+        _playingAudioId = null;
+      });
+    } else {
+      // Play new audio
+      setState(() {
+        _isLoading = true;
+      });
+
+      try {
+        await _audioPlayer.stop();
+        // Воспроизводим аудио из assets
+        await _audioPlayer.play(AssetSource(audio.audioPath.replaceFirst('assets/', '')));
+        setState(() {
+          _playingAudioId = audio.id;
+          _isLoading = false;
+        });
+
+        // Для премиум треков без подписки - автоматически останавливаем через 10 секунд
+        final isLocked = audio.isPremium && !widget.hasPremium;
+        if (isLocked) {
+          Future.delayed(const Duration(seconds: 10), () async {
+            if (mounted && _playingAudioId == audio.id) {
+              await _audioPlayer.stop();
+              if (mounted) {
+                setState(() {
+                  _playingAudioId = null;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Превью закончилось. Оформите подписку для полного доступа!'),
+                    backgroundColor: AppTheme.primaryColor,
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+            }
+          });
+        }
+      } catch (e) {
+        setState(() {
+          _isLoading = false;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Ошибка воспроизведения: $e'),
+              backgroundColor: AppTheme.errorColor,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Widget _buildAudioTrackCard(AudioVariant audio) {
+    final isPlaying = _playingAudioId == audio.id;
+    final isLocked = audio.isPremium && !widget.hasPremium;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _playAudio(audio),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isPlaying
+                  ? AppTheme.primaryColor.withOpacity(0.15)
+                  : AppTheme.surfaceColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isPlaying
+                    ? AppTheme.primaryColor
+                    : isLocked
+                        ? Colors.amber.shade600.withOpacity(0.5)
+                        : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            child: Row(
+              children: [
+                // Play/Stop button
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: isLocked
+                        ? Colors.amber.shade600.withOpacity(0.2)
+                        : AppTheme.primaryColor.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: _isLoading && _playingAudioId == audio.id
+                      ? const Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppTheme.primaryColor),
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          isPlaying ? Icons.stop : Icons.play_arrow,
+                          color: isLocked ? Colors.amber.shade600 : AppTheme.primaryColor,
+                          size: 28,
+                        ),
+                ),
+                const SizedBox(width: 16),
+
+                // Track info
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              audio.title,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                          ),
+                          if (audio.isPremium)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.amber.shade600,
+                                    Colors.orange.shade700,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.star,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'PRO',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isPlaying
+                            ? (isLocked ? 'Воспроизводится превью (10 сек)...' : 'Воспроизводится...')
+                            : (isLocked ? 'Нажмите для прослушивания превью' : 'Нажмите для прослушивания'),
+                        style: TextStyle(
+                          color: isPlaying
+                              ? AppTheme.primaryColor
+                              : AppTheme.textSecondary,
+                          fontSize: 12,
+                          fontWeight: isPlaying ? FontWeight.w600 : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final freeAudioCount = widget.voice.audioVariants.where((v) => !v.isPremium).length;
     final premiumAudioCount = widget.voice.audioVariants.where((v) => v.isPremium).length;
 
     return ScaleTransition(
@@ -183,37 +385,53 @@ class _VoiceCardState extends State<_VoiceCard>
                                   fontWeight: FontWeight.bold,
                                 ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            widget.voice.description,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          // Время пробуждения
+                          const SizedBox(height: 12),
+                          // Время пробуждения - большое и белое
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
+                              horizontal: 16,
+                              vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryColor.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
+                              color: AppTheme.primaryColor.withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppTheme.primaryColor.withOpacity(0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.access_time,
-                                  size: 16,
-                                  color: AppTheme.primaryColor,
+                                  Icons.alarm,
+                                  size: 28,
+                                  color: Colors.white,
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Встаёт в ${widget.voice.wakeUpTime}',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: AppTheme.primaryColor,
-                                        fontWeight: FontWeight.w600,
+                                const SizedBox(width: 12),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Встаёт в',
+                                      style: TextStyle(
+                                        color: Colors.white.withOpacity(0.9),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
                                       ),
+                                    ),
+                                    Text(
+                                      widget.voice.wakeUpTime,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -242,59 +460,32 @@ class _VoiceCardState extends State<_VoiceCard>
               ),
               // Разделитель
               const Divider(height: 1, color: AppTheme.surfaceColor),
-              // Аудио варианты
+              // Аудио варианты - увеличенные как на странице выбора аудио
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Варианты звуков',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: AppTheme.textSecondary,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    Row(
                       children: [
-                        ...widget.voice.audioVariants.take(3).map((audio) => _AudioChip(
-                              audio: audio,
-                            )),
-                        if (premiumAudioCount > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.accentColor.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: AppTheme.accentColor.withOpacity(0.5),
+                        const Icon(
+                          Icons.audiotrack,
+                          size: 20,
+                          color: AppTheme.primaryColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Аудиодорожки',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.lock,
-                                  size: 14,
-                                  color: AppTheme.accentColor,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '+$premiumAudioCount платных',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: AppTheme.accentColor,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Показываем все аудиодорожки как карточки
+                    ...widget.voice.audioVariants.map((audio) =>
+                      _buildAudioTrackCard(audio)
                     ),
                   ],
                 ),
@@ -332,46 +523,6 @@ class _VoiceCardState extends State<_VoiceCard>
           ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _AudioChip extends StatelessWidget {
-  final AudioVariant audio;
-
-  const _AudioChip({required this.audio});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: audio.isPremium
-            ? AppTheme.warningColor.withOpacity(0.2)
-            : AppTheme.successColor.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            audio.isPremium ? Icons.lock : Icons.volume_up,
-            size: 14,
-            color: audio.isPremium ? AppTheme.warningColor : AppTheme.successColor,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            audio.title,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: audio.isPremium ? AppTheme.warningColor : AppTheme.successColor,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ],
       ),
     );
   }

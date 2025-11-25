@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'dart:async';
 import '../models/alarm.dart';
 import '../models/celebrity_voice.dart';
 import '../providers/alarm_provider.dart';
@@ -19,6 +21,8 @@ class AlarmCreationFlowScreen extends ConsumerStatefulWidget {
 class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScreen> {
   final SimpleAuthService _authService = SimpleAuthService();
   final PageController _pageController = PageController();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  Timer? _volumeDebounceTimer;
 
   int _currentStep = 0;
   late String? selectedVoiceId;
@@ -61,10 +65,13 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
     });
   }
 
+
   @override
   void dispose() {
     _pageController.dispose();
     labelController.dispose();
+    _audioPlayer.dispose();
+    _volumeDebounceTimer?.cancel();
     super.dispose();
   }
 
@@ -107,16 +114,26 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
     if (_isSaving || selectedVoiceId == null) return;
 
     final userId = await _authService.getCurrentUserId();
-    if (userId == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ошибка: пользователь не авторизован'),
-            backgroundColor: Colors.red,
-          ),
-        );
+
+    // Проверяем, не пытается ли пользователь использовать премиум трек без подписки
+    if (selectedAudioVariantId != null && userId == null) {
+      final celebrity = getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
+      final selectedVariant = celebrity.audioVariants.firstWhere(
+        (v) => v.id == selectedAudioVariantId,
+        orElse: () => celebrity.audioVariants.first,
+      );
+
+      if (selectedVariant.isPremium) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Войдите в аккаунт и оформите подписку для использования премиум треков'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
       }
-      return;
     }
 
     setState(() => _isSaving = true);
@@ -133,7 +150,7 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
       voiceId: selectedVoiceId!,
       audioVariantId: selectedAudioVariantId,
       volume: volume.toInt(),
-      userId: userId,
+      userId: userId ?? '',
     );
 
     try {
@@ -463,12 +480,14 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
         ),
         const SizedBox(height: 16),
 
-        // Default option
+        // Default option - используем первую бесплатную дорожку
         _buildAudioTrackOption(
-          title: 'По умолчанию',
-          subtitle: 'Стандартная аудиодорожка',
-          isPremium: false,
+          variant: celebrity.audioVariants.firstWhere(
+            (v) => !v.isPremium,
+            orElse: () => celebrity.audioVariants.first,
+          ),
           isSelected: selectedAudioVariantId == null,
+          isLocked: false,
           onTap: () {
             setState(() {
               selectedAudioVariantId = null;
@@ -488,9 +507,7 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
         // Audio variants
         ...celebrity.audioVariants.map((variant) {
           return _buildAudioTrackOption(
-            title: variant.title,
-            subtitle: variant.isPremium ? 'Премиум аудиодорожка' : 'Бесплатная аудиодорожка',
-            isPremium: variant.isPremium,
+            variant: variant,
             isSelected: selectedAudioVariantId == variant.id,
             isLocked: variant.isPremium && !_hasPremium,
             onTap: () {
@@ -514,9 +531,7 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
   }
 
   Widget _buildAudioTrackOption({
-    required String title,
-    required String subtitle,
-    required bool isPremium,
+    required AudioVariant variant,
     required bool isSelected,
     bool isLocked = false,
     required VoidCallback onTap,
@@ -524,94 +539,89 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: isSelected ? 4 : 1,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: isSelected
-                ? Border.all(color: AppTheme.primaryColor, width: 2)
-                : null,
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: isLocked
-                      ? AppTheme.textSecondary.withOpacity(0.2)
-                      : AppTheme.primaryColor.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  isLocked ? Icons.lock : Icons.audiotrack,
-                  color: isLocked ? AppTheme.textSecondary : AppTheme.primaryColor,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: isSelected
+              ? Border.all(color: AppTheme.primaryColor, width: 2)
+              : isLocked
+                  ? Border.all(color: Colors.amber.shade600.withOpacity(0.5), width: 2)
+                  : null,
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            // Play button - работающая кнопка воспроизведения
+            _AudioPlayButton(
+              variant: variant,
+              isLocked: isLocked,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              variant.title,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                          ),
+                          if (variant.isPremium)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.amber.shade600,
+                                    Colors.orange.shade700,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Text(
+                                'PRO',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.bold,
                                 ),
-                          ),
-                        ),
-                        if (isPremium)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.amber.shade600,
-                                  Colors.orange.shade700,
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              'PRO',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textSecondary,
-                          ),
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        variant.isPremium ? 'Премиум аудиодорожка' : 'Бесплатная аудиодорожка',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppTheme.textSecondary,
+                            ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              if (isSelected)
-                const Icon(
-                  Icons.check_circle,
-                  color: AppTheme.successColor,
-                  size: 28,
-                ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            if (isSelected)
+              const Icon(
+                Icons.check_circle,
+                color: AppTheme.successColor,
+                size: 28,
+              ),
+          ],
         ),
       ),
     );
@@ -745,9 +755,48 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
           divisions: 20,
           activeColor: AppTheme.primaryColor,
           inactiveColor: AppTheme.surfaceColor,
-          onChanged: (value) {
+          onChanged: (value) async {
             setState(() {
               volume = value;
+            });
+            // Отменяем таймер автоостановки пока перетаскиваем
+            _volumeDebounceTimer?.cancel();
+
+            // Обновляем громкость в реальном времени
+            await _audioPlayer.setVolume(value / 100.0);
+
+            // Если аудио еще не играет - запускаем
+            if (_audioPlayer.state != PlayerState.playing) {
+              final celebrity = getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
+              String audioPath;
+
+              if (selectedAudioVariantId != null) {
+                try {
+                  final audioVariant = celebrity.audioVariants.firstWhere(
+                    (v) => v.id == selectedAudioVariantId,
+                  );
+                  audioPath = audioVariant.audioPath;
+                } catch (_) {
+                  final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
+                  audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+                }
+              } else {
+                final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
+                audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+              }
+
+              try {
+                await _audioPlayer.play(AssetSource(audioPath.replaceFirst('assets/', '')));
+              } catch (e) {
+                print('Error playing audio: $e');
+              }
+            }
+          },
+          onChangeEnd: (value) {
+            // Когда отпускаем ползунок - запускаем таймер на 3 секунды
+            _volumeDebounceTimer?.cancel();
+            _volumeDebounceTimer = Timer(const Duration(seconds: 3), () async {
+              await _audioPlayer.stop();
             });
           },
         ),
@@ -818,6 +867,134 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Компонент кнопки воспроизведения аудио
+class _AudioPlayButton extends StatefulWidget {
+  final AudioVariant variant;
+  final bool isLocked;
+
+  const _AudioPlayButton({
+    required this.variant,
+    required this.isLocked,
+  });
+
+  @override
+  State<_AudioPlayButton> createState() => _AudioPlayButtonState();
+}
+
+class _AudioPlayButtonState extends State<_AudioPlayButton> {
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  bool _isPlaying = false;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Слушаем завершение трека один раз
+    _audioPlayer.onPlayerComplete.listen((event) {
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _audioPlayer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleAudio() async {
+    if (_isPlaying) {
+      await _audioPlayer.stop();
+      setState(() {
+        _isPlaying = false;
+      });
+    } else {
+      setState(() {
+        _isLoading = true;
+      });
+
+      try {
+        await _audioPlayer.stop();
+        await _audioPlayer.play(AssetSource(widget.variant.audioPath.replaceFirst('assets/', '')));
+
+        setState(() {
+          _isPlaying = true;
+          _isLoading = false;
+        });
+
+        // Автоматически останавливаем через 10 секунд для превью
+        if (widget.isLocked) {
+          Future.delayed(const Duration(seconds: 10), () async {
+            if (mounted && _isPlaying) {
+              await _audioPlayer.stop();
+              if (mounted) {
+                setState(() {
+                  _isPlaying = false;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Превью закончилось. Оформите подписку для полного доступа!'),
+                    backgroundColor: AppTheme.primaryColor,
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+            }
+          });
+        }
+      } catch (e) {
+        setState(() {
+          _isLoading = false;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Ошибка воспроизведения: $e'),
+              backgroundColor: AppTheme.errorColor,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _toggleAudio,
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: widget.isLocked
+              ? Colors.amber.shade600.withOpacity(0.2)
+              : AppTheme.primaryColor.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: _isLoading
+            ? const Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
+                  ),
+                ),
+              )
+            : Icon(
+                _isPlaying ? Icons.stop : Icons.play_arrow,
+                color: widget.isLocked ? Colors.amber.shade600 : AppTheme.primaryColor,
+                size: 28,
+              ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import '../models/alarm.dart';
 import '../services/simple_auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/alarm_scheduler_service.dart';
+import '../services/local_storage_service.dart';
 
 // Auth Service Provider
 final authServiceProvider = Provider<SimpleAuthService>((ref) {
@@ -12,6 +13,11 @@ final authServiceProvider = Provider<SimpleAuthService>((ref) {
 // Supabase Service Provider
 final supabaseServiceProvider = Provider<SupabaseService>((ref) {
   return SupabaseService();
+});
+
+// Local Storage Service Provider
+final localStorageServiceProvider = Provider<LocalStorageService>((ref) {
+  return LocalStorageService();
 });
 
 // Alarm Scheduler Service Provider
@@ -28,23 +34,32 @@ final currentUserIdProvider = FutureProvider<String?>((ref) async {
 // Alarms State Notifier
 class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
   final SupabaseService _supabaseService;
+  final LocalStorageService _localStorageService;
   final AlarmSchedulerService _alarmSchedulerService;
   final String? _userId;
 
-  AlarmsNotifier(this._supabaseService, this._alarmSchedulerService, this._userId)
-      : super(const AsyncValue.loading()) {
+  AlarmsNotifier(
+    this._supabaseService,
+    this._localStorageService,
+    this._alarmSchedulerService,
+    this._userId,
+  ) : super(const AsyncValue.loading()) {
     loadAlarms();
   }
 
   Future<void> loadAlarms() async {
-    if (_userId == null) {
-      state = const AsyncValue.data([]);
-      return;
-    }
-
     state = const AsyncValue.loading();
     try {
-      final alarms = await _supabaseService.getAlarms(_userId!);
+      final List<Alarm> alarms;
+
+      if (_userId == null) {
+        // Если пользователь не авторизован - загружаем из локального хранилища
+        alarms = await _localStorageService.getAlarms();
+      } else {
+        // Если авторизован - загружаем из Supabase
+        alarms = await _supabaseService.getAlarms(_userId!);
+      }
+
       state = AsyncValue.data(alarms);
 
       // Schedule all enabled alarms
@@ -59,25 +74,31 @@ class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
   }
 
   Future<void> createAlarm(Alarm alarm) async {
-    if (_userId == null) {
-      print('Cannot create alarm: userId is null');
-      return;
-    }
-
-    print('AlarmsNotifier: Creating alarm for user $_userId');
+    print('AlarmsNotifier: Creating alarm (userId: $_userId)');
     try {
-      final createdAlarm = await _supabaseService.createAlarm(alarm, _userId!);
-      if (createdAlarm != null) {
-        print('AlarmsNotifier: Alarm created successfully, scheduling...');
-        // Schedule the alarm
-        await _alarmSchedulerService.scheduleAlarm(createdAlarm);
-        print('AlarmsNotifier: Alarm scheduled, loading alarms...');
-        await loadAlarms();
-        print('AlarmsNotifier: Alarms reloaded');
+      final Alarm createdAlarm;
+
+      if (_userId == null) {
+        // Если пользователь не авторизован - сохраняем локально
+        print('AlarmsNotifier: Saving alarm to local storage');
+        createdAlarm = await _localStorageService.createAlarm(alarm);
       } else {
-        print('AlarmsNotifier: createdAlarm is null');
-        throw Exception('Failed to create alarm');
+        // Если авторизован - сохраняем в Supabase
+        print('AlarmsNotifier: Saving alarm to Supabase for user $_userId');
+        final created = await _supabaseService.createAlarm(alarm, _userId!);
+        if (created == null) {
+          print('AlarmsNotifier: createdAlarm is null');
+          throw Exception('Failed to create alarm');
+        }
+        createdAlarm = created;
       }
+
+      print('AlarmsNotifier: Alarm created successfully, scheduling...');
+      // Schedule the alarm
+      await _alarmSchedulerService.scheduleAlarm(createdAlarm);
+      print('AlarmsNotifier: Alarm scheduled, loading alarms...');
+      await loadAlarms();
+      print('AlarmsNotifier: Alarms reloaded');
     } catch (e, stackTrace) {
       print('AlarmsNotifier: Error creating alarm: $e');
       print('Stack trace: $stackTrace');
@@ -87,7 +108,24 @@ class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
 
   Future<void> updateAlarm(String alarmId, Map<String, dynamic> updates) async {
     try {
-      await _supabaseService.updateAlarm(alarmId, updates);
+      if (_userId == null) {
+        // Если пользователь не авторизован - обновляем локально
+        await _localStorageService.updateAlarm(alarmId, updates);
+      } else {
+        // Если авторизован - обновляем в Supabase
+        await _supabaseService.updateAlarm(alarmId, updates);
+      }
+
+      // Перепланируем будильник, если он включен
+      state.whenData((alarms) async {
+        final alarm = alarms.where((a) => a.id == alarmId).firstOrNull;
+        if (alarm != null && alarm.isEnabled) {
+          // Сначала отменяем старый будильник
+          await _alarmSchedulerService.cancelAlarm(alarmId);
+        }
+      });
+
+      // Загружаем обновленные данные и перепланируем
       await loadAlarms();
     } catch (e) {
       print('Error updating alarm: $e');
@@ -97,7 +135,14 @@ class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
 
   Future<void> deleteAlarm(String alarmId) async {
     try {
-      await _supabaseService.deleteAlarm(alarmId);
+      if (_userId == null) {
+        // Если пользователь не авторизован - удаляем локально
+        await _localStorageService.deleteAlarm(alarmId);
+      } else {
+        // Если авторизован - удаляем из Supabase
+        await _supabaseService.deleteAlarm(alarmId);
+      }
+
       await _alarmSchedulerService.cancelAlarm(alarmId);
       await loadAlarms();
     } catch (e) {
@@ -120,8 +165,14 @@ class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
     });
 
     try {
-      // Обновляем в базе данных
-      await _supabaseService.toggleAlarm(alarmId, isEnabled);
+      // Обновляем в базе данных или локально
+      if (_userId == null) {
+        // Если пользователь не авторизован - обновляем локально
+        await _localStorageService.toggleAlarm(alarmId, isEnabled);
+      } else {
+        // Если авторизован - обновляем в Supabase
+        await _supabaseService.toggleAlarm(alarmId, isEnabled);
+      }
 
       // Обновляем планировщик будильников
       state.whenData((alarms) async {
@@ -144,12 +195,13 @@ class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
 // Alarms Provider
 final alarmsProvider = StateNotifierProvider<AlarmsNotifier, AsyncValue<List<Alarm>>>((ref) {
   final supabaseService = ref.watch(supabaseServiceProvider);
+  final localStorageService = ref.watch(localStorageServiceProvider);
   final alarmSchedulerService = ref.watch(alarmSchedulerServiceProvider);
   final userIdAsync = ref.watch(currentUserIdProvider);
 
   return userIdAsync.when(
-    data: (userId) => AlarmsNotifier(supabaseService, alarmSchedulerService, userId),
-    loading: () => AlarmsNotifier(supabaseService, alarmSchedulerService, null),
-    error: (_, __) => AlarmsNotifier(supabaseService, alarmSchedulerService, null),
+    data: (userId) => AlarmsNotifier(supabaseService, localStorageService, alarmSchedulerService, userId),
+    loading: () => AlarmsNotifier(supabaseService, localStorageService, alarmSchedulerService, null),
+    error: (_, __) => AlarmsNotifier(supabaseService, localStorageService, alarmSchedulerService, null),
   );
 });

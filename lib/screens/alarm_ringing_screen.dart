@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import '../models/alarm.dart';
 import '../models/celebrity_voice.dart';
 import '../theme/app_theme.dart';
 import '../widgets/celebrity_avatar.dart';
+import '../services/native_alarm_service.dart';
 
 class AlarmRingingScreen extends StatefulWidget {
   final Alarm alarm;
@@ -29,6 +30,9 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
   void initState() {
     super.initState();
 
+    // Включаем полноэкранный режим
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -51,22 +55,55 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
     _shakeAnimation = Tween<double>(begin: -5, end: 5).animate(
       CurvedAnimation(parent: _shakeController, curve: Curves.easeInOut),
     );
+
+    // НЕ запускаем локальный аудиоплеер - звук воспроизводится НАТИВНО через AlarmActivity
+    // Он уже играет когда открывается этот экран
   }
 
   @override
   void dispose() {
+    // Восстанавливаем системный UI
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.manual,
+      overlays: SystemUiOverlay.values,
+    );
+
     _pulseController.dispose();
     _waveController.dispose();
     _shakeController.dispose();
     super.dispose();
   }
 
-  void _snoozeAlarm() {
-    Navigator.pop(context, 'snooze');
+  void _snoozeAlarm() async {
+    print('🔕 Stopping alarm (snooze): ${widget.alarm.id}');
+
+    try {
+      // Останавливаем звук через нативный метод
+      await NativeAlarmService.stopAlarmSound();
+      print('✅ Alarm stopped successfully');
+    } catch (e) {
+      print('❌ Error stopping alarm: $e');
+    }
+
+    if (mounted) {
+      Navigator.pop(context, 'snooze');
+    }
   }
 
-  void _dismissAlarm() {
-    Navigator.pop(context, 'dismiss');
+  void _dismissAlarm() async {
+    print('🔕 Stopping alarm (dismiss): ${widget.alarm.id}');
+
+    try {
+      // Останавливаем звук через нативный метод
+      await NativeAlarmService.stopAlarmSound();
+      print('✅ Alarm stopped successfully');
+    } catch (e) {
+      print('❌ Error stopping alarm: $e');
+    }
+
+    if (mounted) {
+      Navigator.pop(context, 'dismiss');
+    }
   }
 
   @override
@@ -77,6 +114,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
     );
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -89,7 +127,11 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
             ],
           ),
         ),
-        child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 20,
+            bottom: MediaQuery.of(context).padding.bottom + 20,
+          ),
           child: Column(
             children: [
               const SizedBox(height: 40),

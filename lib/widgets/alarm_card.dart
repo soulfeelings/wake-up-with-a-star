@@ -40,6 +40,15 @@ class _AlarmCardState extends State<AlarmCard>
   }
 
   @override
+  void didUpdateWidget(AlarmCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Принудительно перестраиваем виджет, если изменился voiceId
+    if (oldWidget.alarm.voiceId != widget.alarm.voiceId) {
+      setState(() {});
+    }
+  }
+
+  @override
   void dispose() {
     _scaleController.dispose();
     super.dispose();
@@ -116,33 +125,6 @@ class _AlarmCardState extends State<AlarmCard>
                                   ),
                             ),
                           const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.mic,
-                                size: 16,
-                                color: widget.alarm.isEnabled
-                                    ? AppTheme.secondaryColor
-                                    : AppTheme.textSecondary,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  voice.name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
-                                      ?.copyWith(
-                                        color: widget.alarm.isEnabled
-                                            ? AppTheme.secondaryColor
-                                            : AppTheme.textSecondary,
-                                      ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
                           Row(
                             children: [
                               Icon(

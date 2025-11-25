@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:alarm/alarm.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/alarm.dart' as app_models;
+import '../models/celebrity_voice.dart';
+import 'native_alarm_service.dart';
 
 class AlarmSchedulerService {
   static final AlarmSchedulerService _instance = AlarmSchedulerService._internal();
@@ -44,6 +46,19 @@ class AlarmSchedulerService {
       }
     }
 
+    // КРИТИЧЕСКИ ВАЖНО: Разрешение на отображение поверх других приложений
+    // Это ОБЯЗАТЕЛЬНО для полноэкранного показа будильника
+    if (await Permission.systemAlertWindow.isDenied) {
+      print('🔔 Requesting SYSTEM_ALERT_WINDOW permission...');
+      final status = await Permission.systemAlertWindow.request();
+      if (!status.isGranted) {
+        print('❌ SYSTEM_ALERT_WINDOW permission denied! Alarm screen may not show automatically.');
+        // Продолжаем даже если отказано - будет работать только с уведомлениями
+      } else {
+        print('✅ SYSTEM_ALERT_WINDOW permission granted!');
+      }
+    }
+
     return true;
   }
 
@@ -73,38 +88,29 @@ class AlarmSchedulerService {
       scheduledTime = scheduledTime.add(const Duration(days: 1));
     }
 
-    final alarmSettings = AlarmSettings(
-      id: alarm.id.hashCode,
-      dateTime: scheduledTime,
-      assetAudioPath: 'assets/alarm.mp3', // Нужно добавить звуковой файл
-      loopAudio: true,
-      vibrate: true,
-      volume: alarm.volume / 100.0,
-      fadeDuration: 3.0,
-      notificationTitle: 'Будильник',
-      notificationBody: alarm.label.isNotEmpty ? alarm.label : 'Время просыпаться!',
-      enableNotificationOnKill: true,
-    );
+    // Получаем путь к аудиофайлу из модели будильника
+    String audioPath = _getAudioPath(alarm);
 
-    await Alarm.set(alarmSettings: alarmSettings);
+    // Используем НАТИВНЫЙ AlarmManager вместо пакета alarm
+    await NativeAlarmService.scheduleAlarm(
+      alarmId: alarm.id.hashCode,
+      dateTime: scheduledTime,
+      audioPath: audioPath,
+      volume: alarm.volume / 100.0,
+      vibrate: true,
+    );
 
     // Если есть повторяющиеся дни - планируем на каждый день
     if (alarm.repeatDays.isNotEmpty) {
       for (int dayOfWeek in alarm.repeatDays) {
         final nextDayTime = _getNextDayOfWeek(dayOfWeek, alarm.time);
-        final repeatAlarmSettings = AlarmSettings(
-          id: alarm.id.hashCode + dayOfWeek + 1000,
+        await NativeAlarmService.scheduleAlarm(
+          alarmId: alarm.id.hashCode + dayOfWeek + 1000,
           dateTime: nextDayTime,
-          assetAudioPath: 'assets/alarm.mp3',
-          loopAudio: true,
-          vibrate: true,
+          audioPath: audioPath,
           volume: alarm.volume / 100.0,
-          fadeDuration: 3.0,
-          notificationTitle: 'Будильник',
-          notificationBody: alarm.label.isNotEmpty ? alarm.label : 'Время просыпаться!',
-          enableNotificationOnKill: true,
+          vibrate: true,
         );
-        await Alarm.set(alarmSettings: repeatAlarmSettings);
       }
     }
 
@@ -145,13 +151,8 @@ class AlarmSchedulerService {
 
     final id = alarmId.hashCode;
 
-    // Отменить основной будильник
-    await Alarm.stop(id);
-
-    // Отменить все варианты для повторяющихся будильников
-    for (int i = 0; i < 7; i++) {
-      await Alarm.stop(id + i + 1000);
-    }
+    // Используем НАТИВНЫЙ метод для отмены
+    await NativeAlarmService.cancelAllAlarms(id);
 
     print('Alarm cancelled: $alarmId');
   }
@@ -171,20 +172,18 @@ class AlarmSchedulerService {
     // Устанавливаем будильник на 5 секунд в будущем для теста
     final testTime = DateTime.now().add(const Duration(seconds: 5));
 
-    final alarmSettings = AlarmSettings(
-      id: 999999, // Специальный ID для тестового будильника
+    // Получаем путь к аудиофайлу из модели будильника
+    String audioPath = _getAudioPath(alarm);
+
+    // Используем НАТИВНЫЙ AlarmManager для теста
+    await NativeAlarmService.scheduleAlarm(
+      alarmId: 999999, // Специальный ID для тестового будильника
       dateTime: testTime,
-      assetAudioPath: 'assets/alarm.mp3',
-      loopAudio: true,
-      vibrate: true,
+      audioPath: audioPath,
       volume: alarm.volume / 100.0,
-      fadeDuration: 3.0,
-      notificationTitle: 'Тестовый будильник',
-      notificationBody: alarm.label.isNotEmpty ? alarm.label : 'Тест!',
-      enableNotificationOnKill: false,
+      vibrate: true,
     );
 
-    await Alarm.set(alarmSettings: alarmSettings);
     print('Test alarm set for 5 seconds from now');
   }
 
@@ -202,5 +201,41 @@ class AlarmSchedulerService {
       return;
     }
     await Alarm.stop(alarmId);
+  }
+
+  /// Получить путь к аудиофайлу из модели будильника
+  String _getAudioPath(app_models.Alarm alarm) {
+    // Получаем знаменитость по voiceId
+    final celebrity = getCelebrityById(alarm.voiceId);
+    if (celebrity == null) {
+      // Если знаменитость не найдена, используем дефолтный звук
+      return 'assets/alarm.mp3';
+    }
+
+    // Если указан конкретный audioVariantId, используем его
+    if (alarm.audioVariantId != null) {
+      try {
+        final audioVariant = celebrity.audioVariants.firstWhere(
+          (v) => v.id == alarm.audioVariantId,
+        );
+        return audioVariant.audioPath;
+      } catch (_) {
+        // Если вариант не найден, используем первый доступный
+      }
+    }
+
+    // Используем первую бесплатную аудиодорожку по умолчанию
+    final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
+    if (freeVariants.isNotEmpty) {
+      return freeVariants.first.audioPath;
+    }
+
+    // Если нет бесплатных, используем любую первую
+    if (celebrity.audioVariants.isNotEmpty) {
+      return celebrity.audioVariants.first.audioPath;
+    }
+
+    // Fallback на дефолтный звук
+    return 'assets/alarm.mp3';
   }
 }

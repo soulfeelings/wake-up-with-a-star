@@ -201,29 +201,6 @@ class _CelebrityAlarmCardState extends State<CelebrityAlarmCard>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      // Alarm label (название будильника)
-                                      if (widget.alarm.label.isNotEmpty)
-                                        Container(
-                                          margin: const EdgeInsets.only(bottom: 6),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: AppTheme.primaryColor.withOpacity(0.8),
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: Text(
-                                            widget.alarm.label,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
                                       // Celebrity name
                                       Text(
                                         celebrity.name,
@@ -267,20 +244,20 @@ class _CelebrityAlarmCardState extends State<CelebrityAlarmCard>
 
                                 const SizedBox(width: 12),
 
-                                // Wake up time - BIG
+                                // Alarm time - BIG
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      'Встаёт в',
+                                      'Будильник',
                                       style: TextStyle(
                                         color: Colors.white.withOpacity(0.7),
                                         fontSize: 12,
                                       ),
                                     ),
                                     Text(
-                                      celebrity.wakeUpTime,
+                                      widget.alarm.formattedTime,
                                       style: Theme.of(context)
                                           .textTheme
                                           .displaySmall
