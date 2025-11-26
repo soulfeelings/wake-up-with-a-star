@@ -28,8 +28,10 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
   late String? selectedVoiceId;
   String? selectedAudioVariantId;
   late TextEditingController labelController;
+  late TextEditingController verbController;
   late Set<int> selectedDays;
   late double volume;
+  late TimeOfDay selectedTime;
   bool _isSaving = false;
   bool _hasPremium = false;
 
@@ -41,8 +43,12 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
       selectedVoiceId = widget.alarm!.voiceId;
       selectedAudioVariantId = widget.alarm!.audioVariantId;
       labelController = TextEditingController(text: widget.alarm!.label);
+      // Извлекаем глагол из названия, если оно в формате "[глагол] с [имя]"
+      final labelParts = widget.alarm!.label.split(' с ');
+      verbController = TextEditingController(text: labelParts.isNotEmpty ? labelParts[0] : '');
       selectedDays = widget.alarm!.repeatDays.toSet();
       volume = widget.alarm!.volume.toDouble();
+      selectedTime = TimeOfDay(hour: widget.alarm!.time.hour, minute: widget.alarm!.time.minute);
       // Начинаем со второго шага при редактировании
       _currentStep = 1;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -53,8 +59,12 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
       selectedVoiceId = null;
       selectedAudioVariantId = null;
       labelController = TextEditingController();
+      verbController = TextEditingController();
       selectedDays = {};
       volume = 50;
+      // По умолчанию используем текущее время
+      final now = DateTime.now();
+      selectedTime = TimeOfDay(hour: now.hour, minute: now.minute);
     }
     _loadPremiumStatus();
   }
@@ -70,6 +80,7 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
   void dispose() {
     _pageController.dispose();
     labelController.dispose();
+    verbController.dispose();
     _audioPlayer.dispose();
     _volumeDebounceTimer?.cancel();
     super.dispose();
@@ -139,12 +150,22 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
     setState(() => _isSaving = true);
 
     final celebrity = getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
-    final alarmTime = celebrity.todayWakeUpDateTime;
+    // Используем выбранное время пользователем
+    final now = DateTime.now();
+    final alarmTime = DateTime(now.year, now.month, now.day, selectedTime.hour, selectedTime.minute);
+
+    // Формируем label из глагола + имя знаменитости
+    String finalLabel;
+    if (verbController.text.trim().isNotEmpty) {
+      finalLabel = '${verbController.text.trim()} с ${celebrity.name}';
+    } else {
+      finalLabel = celebrity.name;
+    }
 
     final alarm = Alarm(
       id: widget.alarm?.id ?? '',
       time: alarmTime,
-      label: labelController.text.isEmpty ? celebrity.name : labelController.text,
+      label: finalLabel,
       isEnabled: widget.alarm?.isEnabled ?? true,
       repeatDays: selectedDays.toList()..sort(),
       voiceId: selectedVoiceId!,
@@ -694,14 +715,21 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
         ),
         const SizedBox(height: 24),
 
-        // Label
+        // Verb input
         TextField(
-          controller: labelController,
+          controller: verbController,
           decoration: InputDecoration(
-            labelText: 'Встаем с ${celebrity.name}',
-            hintText: 'Введите название (опционально)',
+            labelText: verbController.text.trim().isEmpty
+                ? 'Встаем с ${celebrity.name}'
+                : '${verbController.text.trim()} с ${celebrity.name}',
+            hintText: 'Глагол',
             prefixIcon: const Icon(Icons.label_outline),
+            helperMaxLines: 2,
           ),
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (value) {
+            setState(() {}); // Обновляем UI при изменении текста
+          },
         ),
         const SizedBox(height: 24),
 

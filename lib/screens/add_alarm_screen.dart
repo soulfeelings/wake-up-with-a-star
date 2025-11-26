@@ -26,6 +26,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
   Timer? _volumeDebounceTimer;
 
   late TextEditingController labelController;
+  late TextEditingController verbController;
   late Set<int> selectedDays;
   late String selectedVoiceId;
   String? selectedAudioVariantId;
@@ -40,6 +41,9 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
     super.initState();
     if (widget.alarm != null) {
       labelController = TextEditingController(text: widget.alarm!.label);
+      // Извлекаем глагол из названия, если оно в формате "[глагол] с [имя]"
+      final labelParts = widget.alarm!.label.split(' с ');
+      verbController = TextEditingController(text: labelParts.isNotEmpty ? labelParts[0] : '');
       selectedDays = widget.alarm!.repeatDays.toSet();
       selectedVoiceId = widget.alarm!.voiceId;
       selectedAudioVariantId = widget.alarm!.audioVariantId;
@@ -47,6 +51,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
       selectedTime = TimeOfDay(hour: widget.alarm!.time.hour, minute: widget.alarm!.time.minute);
     } else {
       labelController = TextEditingController();
+      verbController = TextEditingController();
       selectedDays = {};
       selectedVoiceId = celebrityVoices.first.id;
       selectedAudioVariantId = null;
@@ -69,6 +74,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
   @override
   void dispose() {
     labelController.dispose();
+    verbController.dispose();
     _audioPlayer.dispose();
     _volumeDebounceTimer?.cancel();
     super.dispose();
@@ -148,10 +154,18 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
     final now = DateTime.now();
     final alarmTime = DateTime(now.year, now.month, now.day, selectedTime.hour, selectedTime.minute);
 
+    // Формируем label из глагола + имя знаменитости
+    String finalLabel;
+    if (verbController.text.trim().isNotEmpty) {
+      finalLabel = '${verbController.text.trim()} с ${celebrity.name}';
+    } else {
+      finalLabel = celebrity.name;
+    }
+
     final alarm = Alarm(
       id: widget.alarm?.id ?? '',
       time: alarmTime,
-      label: labelController.text.isEmpty ? celebrity.name : labelController.text,
+      label: finalLabel,
       isEnabled: widget.alarm?.isEnabled ?? true,
       repeatDays: selectedDays.toList()..sort(),
       voiceId: selectedVoiceId,
@@ -388,14 +402,21 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
               ),
             ),
 
-          // Label
+          // Verb input
           TextField(
-            controller: labelController,
+            controller: verbController,
             decoration: InputDecoration(
-              labelText: 'Встаем с ${celebrity.name}',
-              hintText: 'Введите название (опционально)',
+              labelText: verbController.text.trim().isEmpty
+                  ? 'Встаем с ${celebrity.name}'
+                  : '${verbController.text.trim()} с ${celebrity.name}',
+              hintText: 'Глагол',
               prefixIcon: const Icon(Icons.label_outline),
+              helperMaxLines: 2,
             ),
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (value) {
+              setState(() {}); // Обновляем UI при изменении текста
+            },
           ),
           const SizedBox(height: 24),
 
