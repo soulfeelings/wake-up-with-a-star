@@ -15,10 +15,12 @@ class AlarmCreationFlowScreen extends ConsumerStatefulWidget {
   const AlarmCreationFlowScreen({super.key, this.alarm});
 
   @override
-  ConsumerState<AlarmCreationFlowScreen> createState() => _AlarmCreationFlowScreenState();
+  ConsumerState<AlarmCreationFlowScreen> createState() =>
+      _AlarmCreationFlowScreenState();
 }
 
-class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScreen> {
+class _AlarmCreationFlowScreenState
+    extends ConsumerState<AlarmCreationFlowScreen> {
   final SimpleAuthService _authService = SimpleAuthService();
   final PageController _pageController = PageController();
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -48,11 +50,11 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
       final extractedVerb = labelParts.isNotEmpty ? labelParts[0] : '';
       // Если это дефолтное название "Встаем", оставляем поле пустым
       verbController = TextEditingController(
-        text: extractedVerb == 'Встаем' ? '' : extractedVerb
-      );
+          text: extractedVerb == 'Встаем' ? '' : extractedVerb);
       selectedDays = widget.alarm!.repeatDays.toSet();
       volume = widget.alarm!.volume.toDouble();
-      selectedTime = TimeOfDay(hour: widget.alarm!.time.hour, minute: widget.alarm!.time.minute);
+      selectedTime = TimeOfDay(
+          hour: widget.alarm!.time.hour, minute: widget.alarm!.time.minute);
       // Начинаем со второго шага при редактировании
       _currentStep = 1;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -78,7 +80,6 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
       _hasPremium = false;
     });
   }
-
 
   @override
   void dispose() {
@@ -132,7 +133,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
 
     // Проверяем, не пытается ли пользователь использовать премиум трек без подписки
     if (selectedAudioVariantId != null && userId == null) {
-      final celebrity = getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
+      final celebrity =
+          getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
       final selectedVariant = celebrity.audioVariants.firstWhere(
         (v) => v.id == selectedAudioVariantId,
         orElse: () => celebrity.audioVariants.first,
@@ -142,7 +144,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Войдите в аккаунт и оформите подписку для использования премиум треков'),
+              content: Text(
+                  'Войдите в аккаунт и оформите подписку для использования премиум треков'),
               backgroundColor: Colors.red,
             ),
           );
@@ -153,10 +156,12 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
 
     setState(() => _isSaving = true);
 
-    final celebrity = getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
+    final celebrity =
+        getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
     // Используем выбранное время пользователем
     final now = DateTime.now();
-    final alarmTime = DateTime(now.year, now.month, now.day, selectedTime.hour, selectedTime.minute);
+    final alarmTime = DateTime(
+        now.year, now.month, now.day, selectedTime.hour, selectedTime.minute);
 
     // Формируем label из глагола + имя знаменитости
     String finalLabel;
@@ -182,7 +187,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
     try {
       if (widget.alarm != null) {
         final updates = {
-          'time': '${alarm.time.hour.toString().padLeft(2, '0')}:${alarm.time.minute.toString().padLeft(2, '0')}:00',
+          'time':
+              '${alarm.time.hour.toString().padLeft(2, '0')}:${alarm.time.minute.toString().padLeft(2, '0')}:00',
           'label': alarm.label,
           'repeat_days': alarm.repeatDays,
           'voice_id': alarm.voiceId,
@@ -237,7 +243,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
         title: Text(_getStepTitle()),
         leading: IconButton(
           icon: Icon(_currentStep > 0 ? Icons.arrow_back : Icons.close),
-          onPressed: _currentStep > 0 ? _previousStep : () => Navigator.pop(context),
+          onPressed:
+              _currentStep > 0 ? _previousStep : () => Navigator.pop(context),
         ),
       ),
       body: Column(
@@ -357,8 +364,6 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
             selectedVoiceId = voice.id;
             // Reset audio variant when changing celebrity
             selectedAudioVariantId = null;
-            // Устанавливаем время по умолчанию из знаменитости
-            selectedTime = voice.wakeUpTimeOfDay;
           });
         },
         borderRadius: BorderRadius.circular(12),
@@ -415,10 +420,11 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
                           const SizedBox(width: 4),
                           Text(
                             'Встаёт в ${voice.wakeUpTime}',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: AppTheme.primaryColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: AppTheme.primaryColor,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                           ),
                         ],
                       ),
@@ -447,8 +453,10 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
     }
 
     final celebrity = getCelebrityById(selectedVoiceId!)!;
-    final freeTracksCount = celebrity.audioVariants.where((v) => !v.isPremium).length;
-    final premiumTracksCount = celebrity.audioVariants.where((v) => v.isPremium).length;
+    final freeTracksCount =
+        celebrity.audioVariants.where((v) => !v.isPremium).length;
+    final premiumTracksCount =
+        celebrity.audioVariants.where((v) => v.isPremium).length;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -472,9 +480,10 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
                     children: [
                       Text(
                         celebrity.name,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -542,7 +551,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
               if (variant.isPremium && !_hasPremium) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Эта аудиодорожка доступна только для подписчиков'),
+                    content: Text(
+                        'Эта аудиодорожка доступна только для подписчиков'),
                     backgroundColor: AppTheme.warningColor,
                   ),
                 );
@@ -573,7 +583,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
           border: isSelected
               ? Border.all(color: AppTheme.primaryColor, width: 2)
               : isLocked
-                  ? Border.all(color: Colors.amber.shade600.withOpacity(0.5), width: 2)
+                  ? Border.all(
+                      color: Colors.amber.shade600.withOpacity(0.5), width: 2)
                   : null,
         ),
         padding: const EdgeInsets.all(16),
@@ -599,7 +610,10 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
                           Expanded(
                             child: Text(
                               variant.title,
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
                             ),
@@ -632,7 +646,9 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        variant.isPremium ? 'Премиум аудиодорожка' : 'Бесплатная аудиодорожка',
+                        variant.isPremium
+                            ? 'Премиум аудиодорожка'
+                            : 'Бесплатная аудиодорожка',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: AppTheme.textSecondary,
                             ),
@@ -708,10 +724,11 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
                       const SizedBox(width: 8),
                       Text(
                         'Встаёт в ${celebrity.wakeUpTime}',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: AppTheme.successColor,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: AppTheme.successColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
                       ),
                     ],
                   ),
@@ -728,7 +745,7 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
           // ignore: prefer_const_constructors
           decoration: InputDecoration(
             labelText: 'Название будильника (опционально)',
-            hintText: 'По умолчанию: Встаем',
+            hintText: 'Например: Встаем, Просыпаемся, Подъем',
             prefixIcon: const Icon(Icons.label_outline),
             helperMaxLines: 2,
           ),
@@ -767,7 +784,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
               selectedColor: AppTheme.primaryColor,
               checkmarkColor: AppTheme.textPrimary,
               labelStyle: TextStyle(
-                color: isSelected ? AppTheme.textPrimary : AppTheme.textSecondary,
+                color:
+                    isSelected ? AppTheme.textPrimary : AppTheme.textSecondary,
               ),
             );
           }),
@@ -801,7 +819,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
 
             // Если аудио еще не играет - запускаем
             if (_audioPlayer.state != PlayerState.playing) {
-              final celebrity = getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
+              final celebrity =
+                  getCelebrityById(selectedVoiceId!) ?? celebrityVoices.first;
               String audioPath;
 
               if (selectedAudioVariantId != null) {
@@ -811,16 +830,24 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
                   );
                   audioPath = audioVariant.audioPath;
                 } catch (_) {
-                  final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
-                  audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+                  final freeVariants = celebrity.audioVariants
+                      .where((v) => !v.isPremium)
+                      .toList();
+                  audioPath = freeVariants.isNotEmpty
+                      ? freeVariants.first.audioPath
+                      : celebrity.audioVariants.first.audioPath;
                 }
               } else {
-                final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
-                audioPath = freeVariants.isNotEmpty ? freeVariants.first.audioPath : celebrity.audioVariants.first.audioPath;
+                final freeVariants =
+                    celebrity.audioVariants.where((v) => !v.isPremium).toList();
+                audioPath = freeVariants.isNotEmpty
+                    ? freeVariants.first.audioPath
+                    : celebrity.audioVariants.first.audioPath;
               }
 
               try {
-                await _audioPlayer.play(AssetSource(audioPath.replaceFirst('assets/', '')));
+                await _audioPlayer
+                    .play(AssetSource(audioPath.replaceFirst('assets/', '')));
               } catch (e) {
                 print('Error playing audio: $e');
               }
@@ -872,9 +899,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
             Expanded(
               flex: 2,
               child: ElevatedButton(
-                onPressed: canProceed
-                    ? (isLastStep ? _saveAlarm : _nextStep)
-                    : null,
+                onPressed:
+                    canProceed ? (isLastStep ? _saveAlarm : _nextStep) : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primaryColor,
                   foregroundColor: Colors.white,
@@ -887,7 +913,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Colors.white),
                         ),
                       )
                     : Text(
@@ -957,7 +984,8 @@ class _AudioPlayButtonState extends State<_AudioPlayButton> {
 
       try {
         await _audioPlayer.stop();
-        await _audioPlayer.play(AssetSource(widget.variant.audioPath.replaceFirst('assets/', '')));
+        await _audioPlayer.play(
+            AssetSource(widget.variant.audioPath.replaceFirst('assets/', '')));
 
         setState(() {
           _isPlaying = true;
@@ -975,7 +1003,8 @@ class _AudioPlayButtonState extends State<_AudioPlayButton> {
                 });
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Превью закончилось. Оформите подписку для полного доступа!'),
+                    content: Text(
+                        'Превью закончилось. Оформите подписку для полного доступа!'),
                     backgroundColor: AppTheme.primaryColor,
                     duration: Duration(seconds: 2),
                   ),
@@ -1020,13 +1049,16 @@ class _AudioPlayButtonState extends State<_AudioPlayButton> {
                   height: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
                   ),
                 ),
               )
             : Icon(
                 _isPlaying ? Icons.stop : Icons.play_arrow,
-                color: widget.isLocked ? Colors.amber.shade600 : AppTheme.primaryColor,
+                color: widget.isLocked
+                    ? Colors.amber.shade600
+                    : AppTheme.primaryColor,
                 size: 28,
               ),
       ),
