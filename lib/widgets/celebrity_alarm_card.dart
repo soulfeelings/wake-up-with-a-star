@@ -183,7 +183,7 @@ class _CelebrityAlarmCardState extends State<CelebrityAlarmCard>
                                             child: Switch(
                                               value: widget.alarm.isEnabled,
                                               onChanged: (value) => _handleToggle(value),
-                                              activeColor: AppTheme.successColor,
+                                              activeThumbColor: AppTheme.successColor,
                                             ),
                                           ),
                                   ],

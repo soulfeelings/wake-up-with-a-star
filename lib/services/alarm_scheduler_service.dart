@@ -31,12 +31,20 @@ class AlarmSchedulerService {
     }
 
     // Для Android 13+ требуется разрешение на уведомления
-    if (await Permission.notification.isDenied) {
+    print('🔔 Checking notification permission...');
+    final notificationStatus = await Permission.notification.status;
+    print('🔔 Notification permission status: $notificationStatus');
+
+    if (notificationStatus.isDenied) {
+      print('🔔 Requesting notification permission...');
       final status = await Permission.notification.request();
+      print('🔔 Notification permission result: $status');
       if (!status.isGranted) {
+        print('❌ Notification permission denied!');
         return false;
       }
     }
+    print('✅ Notification permission granted!');
 
     // Для Android 12+ требуется разрешение на точные будильники
     if (await Permission.scheduleExactAlarm.isDenied) {

@@ -8,6 +8,12 @@
       "languageVersion": "3.0"
     },
     {
+      "name": "android_alarm_manager_plus",
+      "rootUri": "file:///home/kit/.pub-cache/hosted/pub.dev/android_alarm_manager_plus-4.0.8",
+      "packageUri": "lib/",
+      "languageVersion": "3.1"
+    },
+    {
       "name": "app_links",
       "rootUri": "file:///home/kit/.pub-cache/hosted/pub.dev/app_links-6.4.1",
       "packageUri": "lib/",

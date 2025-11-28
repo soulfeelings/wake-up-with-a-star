@@ -105,7 +105,7 @@ class SupabaseService {
           .select();
 
       // Если достижений нет в БД - вернуть пустой список
-      if (achievementsResponse == null || (achievementsResponse as List).isEmpty) {
+      if ((achievementsResponse as List).isEmpty) {
         print('Warning: No achievements found in database');
         return UserProfile.fromJson(
           profileData,

@@ -8,6 +8,7 @@
       "version": "1.0.0+1",
       "dependencies": [
         "alarm",
+        "android_alarm_manager_plus",
         "audioplayers",
         "crypto",
         "cupertino_icons",
@@ -83,6 +84,13 @@
         "path_provider",
         "synchronized",
         "uuid"
+      ]
+    },
+    {
+      "name": "android_alarm_manager_plus",
+      "version": "4.0.8",
+      "dependencies": [
+        "flutter"
       ]
     },
     {

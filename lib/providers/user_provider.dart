@@ -21,7 +21,7 @@ class UserProfileNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
 
     state = const AsyncValue.loading();
     try {
-      final profile = await _supabaseService.getUserProfile(_userId!);
+      final profile = await _supabaseService.getUserProfile(_userId);
       state = AsyncValue.data(profile);
     } catch (e, stack) {
       state = AsyncValue.error(e, stack);
@@ -32,7 +32,7 @@ class UserProfileNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
     if (_userId == null) return;
 
     try {
-      await _supabaseService.updateUserProfile(_userId!, updates);
+      await _supabaseService.updateUserProfile(_userId, updates);
       await loadProfile();
     } catch (e) {
       print('Error updating profile: $e');
@@ -44,7 +44,7 @@ class UserProfileNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
     if (_userId == null) return;
 
     try {
-      await _supabaseService.addWakeUpRecord(record, _userId!);
+      await _supabaseService.addWakeUpRecord(record, _userId);
       await loadProfile();
     } catch (e) {
       print('Error adding wake up record: $e');
@@ -56,7 +56,7 @@ class UserProfileNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
     if (_userId == null) return;
 
     try {
-      await _supabaseService.unlockCelebrity(_userId!, celebrityId);
+      await _supabaseService.unlockCelebrity(_userId, celebrityId);
       await loadProfile();
     } catch (e) {
       print('Error unlocking celebrity: $e');
@@ -68,7 +68,7 @@ class UserProfileNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
     if (_userId == null) return;
 
     try {
-      await _supabaseService.unlockAchievement(_userId!, achievementId);
+      await _supabaseService.unlockAchievement(_userId, achievementId);
       await loadProfile();
     } catch (e) {
       print('Error unlocking achievement: $e');

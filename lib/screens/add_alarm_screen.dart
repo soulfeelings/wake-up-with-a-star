@@ -583,16 +583,16 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
                             color: Colors.white.withOpacity(0.2),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: Row(
+                          child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.swap_horiz,
                                 color: Colors.white,
                                 size: 16,
                               ),
-                              const SizedBox(width: 4),
-                              const Text(
+                              SizedBox(width: 4),
+                              Text(
                                 'Изменить',
                                 style: TextStyle(
                                   color: Colors.white,
@@ -779,7 +779,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
                         Expanded(
                           child: Text(
                             selectedVariant.title,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: AppTheme.successColor,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
@@ -813,7 +813,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
                       ],
                     )
                   else
-                    Text(
+                    const Text(
                       'Не выбрана (по умолчанию)',
                       style: TextStyle(
                         color: AppTheme.textSecondary,
@@ -823,7 +823,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
                   const SizedBox(height: 4),
                   Text(
                     '$freeTracksCount бесплатных, $premiumTracksCount премиум',
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppTheme.textSecondary,
                       fontSize: 12,
                     ),
@@ -833,7 +833,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
             ),
 
             // Arrow
-            Icon(
+            const Icon(
               Icons.chevron_right,
               color: AppTheme.textSecondary,
             ),
@@ -892,7 +892,7 @@ class _AddAlarmScreenState extends ConsumerState<AddAlarmScreen> {
                   const SizedBox(height: 4),
                   Text(
                     '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}',
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppTheme.successColor,
                       fontSize: 18,
                       fontWeight: FontWeight.w600,

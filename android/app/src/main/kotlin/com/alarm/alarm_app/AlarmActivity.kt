@@ -79,13 +79,34 @@ class AlarmActivity : Activity() {
             startVibration()
         }
 
+        // Включаем экран и показываем поверх экрана блокировки
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        }
+
+        // Разблокируем клавиатуру если нужно
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            keyguardManager.requestDismissKeyguard(this, null)
+        }
+
         // Немедленно запускаем MainActivity с маршрутом будильника
         android.util.Log.d("AlarmActivity", "🚀 Launching MainActivity with alarm route...")
         val mainIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
             action = "ALARM_RINGING"
             putExtra(EXTRA_ALARM_ID, alarmId)
         }
+
         startActivity(mainIntent)
 
         // Закрываем AlarmActivity, так как она больше не нужна

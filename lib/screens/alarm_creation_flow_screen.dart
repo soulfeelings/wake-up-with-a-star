@@ -45,7 +45,11 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
       labelController = TextEditingController(text: widget.alarm!.label);
       // Извлекаем глагол из названия, если оно в формате "[глагол] с [имя]"
       final labelParts = widget.alarm!.label.split(' с ');
-      verbController = TextEditingController(text: labelParts.isNotEmpty ? labelParts[0] : '');
+      final extractedVerb = labelParts.isNotEmpty ? labelParts[0] : '';
+      // Если это дефолтное название "Встаем", оставляем поле пустым
+      verbController = TextEditingController(
+        text: extractedVerb == 'Встаем' ? '' : extractedVerb
+      );
       selectedDays = widget.alarm!.repeatDays.toSet();
       volume = widget.alarm!.volume.toDouble();
       selectedTime = TimeOfDay(hour: widget.alarm!.time.hour, minute: widget.alarm!.time.minute);
@@ -159,7 +163,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
     if (verbController.text.trim().isNotEmpty) {
       finalLabel = '${verbController.text.trim()} с ${celebrity.name}';
     } else {
-      finalLabel = celebrity.name;
+      // Если пользователь ничего не ввел, используем дефолтное название
+      finalLabel = 'Встаем с ${celebrity.name}';
     }
 
     final alarm = Alarm(
@@ -352,6 +357,8 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
             selectedVoiceId = voice.id;
             // Reset audio variant when changing celebrity
             selectedAudioVariantId = null;
+            // Устанавливаем время по умолчанию из знаменитости
+            selectedTime = voice.wakeUpTimeOfDay;
           });
         },
         borderRadius: BorderRadius.circular(12),
@@ -718,11 +725,10 @@ class _AlarmCreationFlowScreenState extends ConsumerState<AlarmCreationFlowScree
         // Verb input
         TextField(
           controller: verbController,
+          // ignore: prefer_const_constructors
           decoration: InputDecoration(
-            labelText: verbController.text.trim().isEmpty
-                ? 'Встаем с ${celebrity.name}'
-                : '${verbController.text.trim()} с ${celebrity.name}',
-            hintText: 'Глагол',
+            labelText: 'Название будильника (опционально)',
+            hintText: 'По умолчанию: Встаем',
             prefixIcon: const Icon(Icons.label_outline),
             helperMaxLines: 2,
           ),

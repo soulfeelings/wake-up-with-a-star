@@ -21,7 +21,7 @@ class SubscriptionPlan {
 }
 
 final List<SubscriptionPlan> subscriptionPlans = [
-  SubscriptionPlan(
+  const SubscriptionPlan(
     id: 'basic',
     name: 'Базовый',
     description: 'Идеально для начала',
@@ -34,7 +34,7 @@ final List<SubscriptionPlan> subscriptionPlans = [
       'Статистика подъемов',
     ],
   ),
-  SubscriptionPlan(
+  const SubscriptionPlan(
     id: 'premium',
     name: 'Премиум',
     description: 'Самый популярный',
@@ -50,7 +50,7 @@ final List<SubscriptionPlan> subscriptionPlans = [
       'Без рекламы',
     ],
   ),
-  SubscriptionPlan(
+  const SubscriptionPlan(
     id: 'yearly',
     name: 'Годовой',
     description: 'Максимальная выгода',

@@ -166,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
             flexibleSpace: FlexibleSpaceBar(
               title: ShaderMask(
-                shaderCallback: (bounds) => LinearGradient(
+                shaderCallback: (bounds) => const LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
@@ -183,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               background: Container(
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,

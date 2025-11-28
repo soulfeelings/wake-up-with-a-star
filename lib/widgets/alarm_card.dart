@@ -127,7 +127,7 @@ class _AlarmCardState extends State<AlarmCard>
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.repeat,
                                 size: 14,
                                 color: AppTheme.textSecondary,
@@ -163,7 +163,7 @@ class _AlarmCardState extends State<AlarmCard>
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            child: Text(
+                            child: const Text(
                               'Тест',
                               style: TextStyle(
                                 fontSize: 12,

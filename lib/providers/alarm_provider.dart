@@ -57,7 +57,7 @@ class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
         alarms = await _localStorageService.getAlarms();
       } else {
         // Если авторизован - загружаем из Supabase
-        alarms = await _supabaseService.getAlarms(_userId!);
+        alarms = await _supabaseService.getAlarms(_userId);
       }
 
       state = AsyncValue.data(alarms);
@@ -85,7 +85,7 @@ class AlarmsNotifier extends StateNotifier<AsyncValue<List<Alarm>>> {
       } else {
         // Если авторизован - сохраняем в Supabase
         print('AlarmsNotifier: Saving alarm to Supabase for user $_userId');
-        final created = await _supabaseService.createAlarm(alarm, _userId!);
+        final created = await _supabaseService.createAlarm(alarm, _userId);
         if (created == null) {
           print('AlarmsNotifier: createdAlarm is null');
           throw Exception('Failed to create alarm');

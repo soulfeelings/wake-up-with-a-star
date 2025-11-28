@@ -68,7 +68,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             width: 100,
                             height: 100,
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
+                              gradient: const LinearGradient(
                                 colors: [
                                   AppTheme.primaryColor,
                                   AppTheme.secondaryColor,

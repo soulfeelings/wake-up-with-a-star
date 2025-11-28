@@ -47,6 +47,7 @@ dependencies:
   # Notifications & Background Work (используем alarm пакет вместо android_alarm_manager)
   alarm: ^3.1.0
   permission_handler: ^11.0.0
+  android_alarm_manager_plus: ^4.0.3
 
   # Audio playback
   audioplayers: ^6.0.0

@@ -56,8 +56,25 @@ class LocalStorageService {
     final index = alarms.indexWhere((a) => a.id == alarmId);
 
     if (index != -1) {
+      // Парсим время если оно пришло как строка
+      DateTime? parsedTime;
+      if (updates['time'] != null) {
+        if (updates['time'] is String) {
+          final timeString = updates['time'] as String;
+          final timeParts = timeString.split(':');
+          final now = DateTime.now();
+          parsedTime = DateTime(
+            now.year, now.month, now.day,
+            int.parse(timeParts[0]),
+            int.parse(timeParts[1])
+          );
+        } else if (updates['time'] is DateTime) {
+          parsedTime = updates['time'] as DateTime;
+        }
+      }
+
       final updatedAlarm = alarms[index].copyWith(
-        time: updates['time'] ?? alarms[index].time,
+        time: parsedTime ?? alarms[index].time,
         isEnabled: updates['is_enabled'] ?? alarms[index].isEnabled,
         voiceId: updates['voice_id'] ?? alarms[index].voiceId,
         audioVariantId: updates['audio_variant_id'] ?? alarms[index].audioVariantId,

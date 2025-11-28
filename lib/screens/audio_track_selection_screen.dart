@@ -140,7 +140,7 @@ class _AudioTrackSelectionScreenState extends State<AudioTrackSelectionScreen> {
                                 ),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Row(
+                              child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
@@ -148,7 +148,7 @@ class _AudioTrackSelectionScreenState extends State<AudioTrackSelectionScreen> {
                                     size: 12,
                                     color: Colors.white,
                                   ),
-                                  const SizedBox(width: 4),
+                                  SizedBox(width: 4),
                                   Text(
                                     'PRO',
                                     style: TextStyle(
@@ -167,7 +167,7 @@ class _AudioTrackSelectionScreenState extends State<AudioTrackSelectionScreen> {
                         isLocked
                             ? 'Нажмите для прослушивания (только превью)'
                             : 'Нажмите для выбора',
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: AppTheme.textSecondary,
                           fontSize: 12,
                         ),
@@ -180,8 +180,8 @@ class _AudioTrackSelectionScreenState extends State<AudioTrackSelectionScreen> {
 
             // Selected indicator
             if (isSelected)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
+              const Padding(
+                padding: EdgeInsets.only(left: 8),
                 child: Icon(
                   Icons.check_circle,
                   color: AppTheme.successColor,
@@ -223,7 +223,7 @@ class _AudioTrackSelectionScreenState extends State<AudioTrackSelectionScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               Icons.lock_outline,
               size: 64,
               color: AppTheme.textSecondary,
@@ -232,7 +232,7 @@ class _AudioTrackSelectionScreenState extends State<AudioTrackSelectionScreen> {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: AppTheme.textPrimary,
                 fontSize: 15,
               ),

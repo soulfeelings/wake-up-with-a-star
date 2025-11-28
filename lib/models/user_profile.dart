@@ -246,7 +246,7 @@ final List<Achievement> allAchievements = [
     isUnlocked: true,
     unlockedDate: DateTime(2024, 11, 8),
   ),
-  Achievement(
+  const Achievement(
     id: 'streak_30',
     name: 'Месяц дисциплины',
     description: 'Просыпались вовремя 30 дней подряд',
@@ -264,7 +264,7 @@ final List<Achievement> allAchievements = [
     isUnlocked: true,
     unlockedDate: DateTime(2024, 11, 5),
   ),
-  Achievement(
+  const Achievement(
     id: 'perfect_week',
     name: 'Идеальная неделя',
     description: 'Ни разу не отложили будильник за неделю',
@@ -282,7 +282,7 @@ final List<Achievement> allAchievements = [
     isUnlocked: true,
     unlockedDate: DateTime(2024, 11, 10),
   ),
-  Achievement(
+  const Achievement(
     id: 'all_celebrities',
     name: 'Фанат звезд',
     description: 'Разблокировали всех знаменитостей',
@@ -290,7 +290,7 @@ final List<Achievement> allAchievements = [
     requiredCount: 10,
     category: 'Коллекции',
   ),
-  Achievement(
+  const Achievement(
     id: 'wakeup_100',
     name: 'Центурион',
     description: '100 успешных подъемов',

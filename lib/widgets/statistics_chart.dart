@@ -39,7 +39,7 @@ class WakeUpTimeChart extends StatelessWidget {
             drawVerticalLine: false,
             horizontalInterval: 1,
             getDrawingHorizontalLine: (value) {
-              return FlLine(
+              return const FlLine(
                 color: AppTheme.surfaceColor,
                 strokeWidth: 1,
               );

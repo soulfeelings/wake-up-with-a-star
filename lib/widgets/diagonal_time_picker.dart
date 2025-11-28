@@ -198,9 +198,9 @@ class DiagonalDividerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Параметры волн
     final centerX = size.width / 2;
-    final waveWidth = 25.0;
-    final waveAmplitude = 12.0;
-    final numberOfWaves = 7;
+    const waveWidth = 25.0;
+    const waveAmplitude = 12.0;
+    const numberOfWaves = 7;
     final waveHeight = size.height / numberOfWaves;
 
     // Рисуем только контур волн без заливки

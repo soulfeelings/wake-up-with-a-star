@@ -55,7 +55,7 @@ class HomeScreen extends ConsumerWidget {
             ],
             flexibleSpace: FlexibleSpaceBar(
               title: ShaderMask(
-                shaderCallback: (bounds) => LinearGradient(
+                shaderCallback: (bounds) => const LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
@@ -72,7 +72,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               background: Container(
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,

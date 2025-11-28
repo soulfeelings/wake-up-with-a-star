@@ -63,7 +63,7 @@ CelebrityVoice? getCelebrityById(String id) {
 
 // Список доступных голосов знаменитостей
 final List<CelebrityVoice> celebrityVoices = [
-  CelebrityVoice(
+  const CelebrityVoice(
     id: 'morgan_freeman',
     name: 'Morgan Freeman',
     imageUrl: 'assets/image/freeman.jpg',
@@ -97,7 +97,7 @@ final List<CelebrityVoice> celebrityVoices = [
       ),
     ],
   ),
-  CelebrityVoice(
+  const CelebrityVoice(
     id: 'arnold',
     name: 'Arnold Schwarzenegger',
     imageUrl: 'assets/image/arnold.jpg',
@@ -125,7 +125,7 @@ final List<CelebrityVoice> celebrityVoices = [
       ),
     ],
   ),
-  CelebrityVoice(
+  const CelebrityVoice(
     id: 'elon_musk',
     name: 'Elon Musk',
     imageUrl: 'assets/image/mask.jpg',
@@ -153,7 +153,7 @@ final List<CelebrityVoice> celebrityVoices = [
       ),
     ],
   ),
-  CelebrityVoice(
+  const CelebrityVoice(
     id: 'oprah',
     name: 'Oprah Winfrey',
     imageUrl: 'assets/image/oprah.jpg',
@@ -181,7 +181,7 @@ final List<CelebrityVoice> celebrityVoices = [
       ),
     ],
   ),
-  CelebrityVoice(
+  const CelebrityVoice(
     id: 'david_attenborough',
     name: 'David Attenborough',
     imageUrl: 'assets/image/david.jpg',
@@ -209,7 +209,7 @@ final List<CelebrityVoice> celebrityVoices = [
       ),
     ],
   ),
-  CelebrityVoice(
+  const CelebrityVoice(
     id: 'snoop_dogg',
     name: 'Snoop Dogg',
     imageUrl: 'assets/image/snoop.jpg',
