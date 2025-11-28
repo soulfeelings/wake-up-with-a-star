@@ -4,8 +4,18 @@ import 'package:permission_handler/permission_handler.dart';
 import '../models/alarm.dart' as app_models;
 import '../models/celebrity_voice.dart';
 import 'native_alarm_service.dart';
+import 'logger_service.dart';
 
+/// Сервис для планирования и управления будильниками
+///
+/// Обеспечивает:
+/// - Запрос разрешений для работы будильников
+/// - Планирование одноразовых и повторяющихся будильников
+/// - Отмену будильников
+/// - Получение правильных аудиофайлов для будильников
 class AlarmSchedulerService {
+  static final _logger = Logger('AlarmSchedulerService');
+
   static final AlarmSchedulerService _instance = AlarmSchedulerService._internal();
   factory AlarmSchedulerService() => _instance;
   AlarmSchedulerService._internal();
@@ -14,67 +24,114 @@ class AlarmSchedulerService {
 
   /// Инициализация сервиса уведомлений
   Future<void> initialize() async {
-    if (_initialized) return;
+    if (_initialized) {
+      _logger.warning('Service already initialized');
+      return;
+    }
+
+    _logger.info('Initializing AlarmSchedulerService');
 
     // Alarm package only works on Android/iOS
     if (Platform.isAndroid || Platform.isIOS) {
       await Alarm.init();
+      _logger.success('Alarm package initialized');
+    } else {
+      _logger.warning('Platform ${Platform.operatingSystem} not supported for alarms');
     }
+
     _initialized = true;
   }
 
-  /// Запросить разрешения
+  /// Запросить все необходимые разрешения
+  ///
+  /// Returns true если все критичные разрешения получены
   Future<bool> requestPermissions() async {
-    // Permission handler only works on Android/iOS
     if (!Platform.isAndroid && !Platform.isIOS) {
+      _logger.info('Permissions not needed on ${Platform.operatingSystem}');
       return true;
     }
 
-    // Для Android 13+ требуется разрешение на уведомления
-    print('🔔 Checking notification permission...');
-    final notificationStatus = await Permission.notification.status;
-    print('🔔 Notification permission status: $notificationStatus');
+    _logger.info('Requesting permissions');
 
-    if (notificationStatus.isDenied) {
-      print('🔔 Requesting notification permission...');
-      final status = await Permission.notification.request();
-      print('🔔 Notification permission result: $status');
-      if (!status.isGranted) {
-        print('❌ Notification permission denied!');
-        return false;
-      }
-    }
-    print('✅ Notification permission granted!');
-
-    // Для Android 12+ требуется разрешение на точные будильники
-    if (await Permission.scheduleExactAlarm.isDenied) {
-      final status = await Permission.scheduleExactAlarm.request();
-      if (!status.isGranted) {
-        return false;
-      }
+    // 1. Разрешение на уведомления (Android 13+)
+    if (!await _requestNotificationPermission()) {
+      return false;
     }
 
-    // КРИТИЧЕСКИ ВАЖНО: Разрешение на отображение поверх других приложений
-    // Это ОБЯЗАТЕЛЬНО для полноэкранного показа будильника
-    if (await Permission.systemAlertWindow.isDenied) {
-      print('🔔 Requesting SYSTEM_ALERT_WINDOW permission...');
-      final status = await Permission.systemAlertWindow.request();
-      if (!status.isGranted) {
-        print('❌ SYSTEM_ALERT_WINDOW permission denied! Alarm screen may not show automatically.');
-        // Продолжаем даже если отказано - будет работать только с уведомлениями
-      } else {
-        print('✅ SYSTEM_ALERT_WINDOW permission granted!');
-      }
+    // 2. Разрешение на точные будильники (Android 12+)
+    if (!await _requestExactAlarmPermission()) {
+      return false;
     }
 
+    // 3. Разрешение на отображение поверх других приложений
+    await _requestSystemAlertPermission();
+
+    _logger.success('All permissions granted');
     return true;
   }
 
+  /// Запросить разрешение на уведомления
+  Future<bool> _requestNotificationPermission() async {
+    _logger.debug('Checking notification permission');
+
+    final status = await Permission.notification.status;
+    _logger.debug('Notification permission status: $status');
+
+    if (status.isDenied) {
+      _logger.info('Requesting notification permission');
+      final result = await Permission.notification.request();
+
+      if (!result.isGranted) {
+        _logger.error('Notification permission denied');
+        return false;
+      }
+    }
+
+    _logger.success('Notification permission granted');
+    return true;
+  }
+
+  /// Запросить разрешение на точные будильники
+  Future<bool> _requestExactAlarmPermission() async {
+    _logger.debug('Checking exact alarm permission');
+
+    if (await Permission.scheduleExactAlarm.isDenied) {
+      _logger.info('Requesting exact alarm permission');
+      final status = await Permission.scheduleExactAlarm.request();
+
+      if (!status.isGranted) {
+        _logger.error('Exact alarm permission denied');
+        return false;
+      }
+    }
+
+    _logger.success('Exact alarm permission granted');
+    return true;
+  }
+
+  /// Запросить разрешение на отображение поверх других приложений
+  /// Это не критично, но очень желательно для полноэкранного показа
+  Future<void> _requestSystemAlertPermission() async {
+    _logger.debug('Checking system alert window permission');
+
+    if (await Permission.systemAlertWindow.isDenied) {
+      _logger.info('Requesting system alert window permission');
+      final status = await Permission.systemAlertWindow.request();
+
+      if (!status.isGranted) {
+        _logger.warning('System alert window permission denied - alarm screen may not show automatically');
+      } else {
+        _logger.success('System alert window permission granted');
+      }
+    }
+  }
+
   /// Запланировать будильник
+  ///
+  /// Поддерживает как одноразовые, так и повторяющиеся будильники
   Future<void> scheduleAlarm(app_models.Alarm alarm) async {
-    // Alarm package only works on Android/iOS
     if (!Platform.isAndroid && !Platform.isIOS) {
-      print('Alarm scheduling not supported on this platform');
+      _logger.warning('Alarm scheduling not supported on ${Platform.operatingSystem}');
       return;
     }
 
@@ -82,24 +139,16 @@ class AlarmSchedulerService {
       await initialize();
     }
 
+    _logger.info('Scheduling alarm: ${alarm.label} at ${alarm.formattedTime}');
+
     final now = DateTime.now();
-    DateTime scheduledTime = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      alarm.time.hour,
-      alarm.time.minute,
-    );
+    DateTime scheduledTime = _calculateScheduledTime(now, alarm.time);
 
-    // Если время уже прошло сегодня, планируем на завтра
-    if (scheduledTime.isBefore(now)) {
-      scheduledTime = scheduledTime.add(const Duration(days: 1));
-    }
+    // Получаем путь к аудиофайлу
+    final audioPath = _getAudioPath(alarm);
+    _logger.debug('Using audio: $audioPath');
 
-    // Получаем путь к аудиофайлу из модели будильника
-    String audioPath = _getAudioPath(alarm);
-
-    // Используем НАТИВНЫЙ AlarmManager вместо пакета alarm
+    // Планируем основной будильник
     await NativeAlarmService.scheduleAlarm(
       alarmId: alarm.id.hashCode,
       dateTime: scheduledTime,
@@ -110,30 +159,60 @@ class AlarmSchedulerService {
 
     // Если есть повторяющиеся дни - планируем на каждый день
     if (alarm.repeatDays.isNotEmpty) {
-      for (int dayOfWeek in alarm.repeatDays) {
-        final nextDayTime = _getNextDayOfWeek(dayOfWeek, alarm.time);
-        await NativeAlarmService.scheduleAlarm(
-          alarmId: alarm.id.hashCode + dayOfWeek + 1000,
-          dateTime: nextDayTime,
-          audioPath: audioPath,
-          volume: alarm.volume / 100.0,
-          vibrate: true,
-        );
-      }
+      _logger.debug('Scheduling ${alarm.repeatDays.length} repeat days');
+      await _scheduleRepeatDays(alarm, audioPath);
     }
 
-    print('Alarm scheduled: ${alarm.label} at ${alarm.formattedTime}');
+    _logger.success('Alarm scheduled successfully: ${alarm.label}');
   }
 
-  /// Получить следующий день недели
+  /// Вычислить время следующего срабатывания будильника
+  DateTime _calculateScheduledTime(DateTime now, DateTime alarmTime) {
+    DateTime scheduledTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      alarmTime.hour,
+      alarmTime.minute,
+    );
+
+    // Если время уже прошло сегодня, планируем на завтра
+    if (scheduledTime.isBefore(now)) {
+      scheduledTime = scheduledTime.add(const Duration(days: 1));
+    }
+
+    return scheduledTime;
+  }
+
+  /// Запланировать будильник на повторяющиеся дни недели
+  Future<void> _scheduleRepeatDays(app_models.Alarm alarm, String audioPath) async {
+    for (int dayOfWeek in alarm.repeatDays) {
+      final nextDayTime = _getNextDayOfWeek(dayOfWeek, alarm.time);
+
+      await NativeAlarmService.scheduleAlarm(
+        alarmId: alarm.id.hashCode + dayOfWeek + 1000,
+        dateTime: nextDayTime,
+        audioPath: audioPath,
+        volume: alarm.volume / 100.0,
+        vibrate: true,
+      );
+    }
+  }
+
+  /// Получить следующую дату для указанного дня недели
+  ///
+  /// [targetDayOfWeek] - день недели (0 = Monday, 6 = Sunday)
+  /// [time] - время будильника
   DateTime _getNextDayOfWeek(int targetDayOfWeek, DateTime time) {
     final now = DateTime.now();
-    int currentDayOfWeek = now.weekday - 1; // 0 = Monday, 6 = Sunday
+    final currentDayOfWeek = now.weekday - 1; // 0 = Monday, 6 = Sunday
 
     int daysToAdd = (targetDayOfWeek - currentDayOfWeek) % 7;
-    if (daysToAdd == 0) daysToAdd = 7; // Если сегодня - то на следующую неделю
+    if (daysToAdd == 0) {
+      daysToAdd = 7; // Если сегодня - то на следующую неделю
+    }
 
-    DateTime scheduledDate = now.add(Duration(days: daysToAdd));
+    final scheduledDate = now.add(Duration(days: daysToAdd));
     DateTime scheduledTime = DateTime(
       scheduledDate.year,
       scheduledDate.month,
@@ -150,26 +229,26 @@ class AlarmSchedulerService {
     return scheduledTime;
   }
 
-  /// Отменить будильник
+  /// Отменить будильник по ID
   Future<void> cancelAlarm(String alarmId) async {
-    // Alarm package only works on Android/iOS
     if (!Platform.isAndroid && !Platform.isIOS) {
       return;
     }
 
-    final id = alarmId.hashCode;
+    _logger.info('Canceling alarm: $alarmId');
 
-    // Используем НАТИВНЫЙ метод для отмены
+    final id = alarmId.hashCode;
     await NativeAlarmService.cancelAllAlarms(id);
 
-    print('Alarm cancelled: $alarmId');
+    _logger.success('Alarm cancelled: $alarmId');
   }
 
-  /// Показать немедленное уведомление (для тестирования)
+  /// Показать тестовое уведомление (для отладки)
+  ///
+  /// Устанавливает будильник на 5 секунд в будущем
   Future<void> showTestNotification(app_models.Alarm alarm) async {
-    // Alarm package only works on Android/iOS
     if (!Platform.isAndroid && !Platform.isIOS) {
-      print('Test notifications not supported on this platform');
+      _logger.warning('Test notifications not supported on ${Platform.operatingSystem}');
       return;
     }
 
@@ -177,13 +256,11 @@ class AlarmSchedulerService {
       await initialize();
     }
 
-    // Устанавливаем будильник на 5 секунд в будущем для теста
+    _logger.info('Setting test alarm for 5 seconds from now');
+
     final testTime = DateTime.now().add(const Duration(seconds: 5));
+    final audioPath = _getAudioPath(alarm);
 
-    // Получаем путь к аудиофайлу из модели будильника
-    String audioPath = _getAudioPath(alarm);
-
-    // Используем НАТИВНЫЙ AlarmManager для теста
     await NativeAlarmService.scheduleAlarm(
       alarmId: 999999, // Специальный ID для тестового будильника
       dateTime: testTime,
@@ -192,10 +269,10 @@ class AlarmSchedulerService {
       vibrate: true,
     );
 
-    print('Test alarm set for 5 seconds from now');
+    _logger.success('Test alarm set');
   }
 
-  /// Проверить, звонит ли сейчас какой-либо будильник
+  /// Проверить, звонит ли сейчас будильник
   static bool isRinging(int alarmId) {
     if (!Platform.isAndroid && !Platform.isIOS) {
       return false;
@@ -211,12 +288,18 @@ class AlarmSchedulerService {
     await Alarm.stop(alarmId);
   }
 
-  /// Получить путь к аудиофайлу из модели будильника
+  /// Получить путь к аудиофайлу для будильника
+  ///
+  /// Приоритет выбора:
+  /// 1. Указанный audioVariantId
+  /// 2. Первая бесплатная аудиодорожка знаменитости
+  /// 3. Любая аудиодорожка знаменитости
+  /// 4. Дефолтный звук
   String _getAudioPath(app_models.Alarm alarm) {
     // Получаем знаменитость по voiceId
     final celebrity = getCelebrityById(alarm.voiceId);
     if (celebrity == null) {
-      // Если знаменитость не найдена, используем дефолтный звук
+      _logger.warning('Celebrity not found for voiceId: ${alarm.voiceId}, using default sound');
       return 'assets/alarm.mp3';
     }
 
@@ -226,24 +309,28 @@ class AlarmSchedulerService {
         final audioVariant = celebrity.audioVariants.firstWhere(
           (v) => v.id == alarm.audioVariantId,
         );
+        _logger.debug('Using specific audio variant: ${audioVariant.id}');
         return audioVariant.audioPath;
       } catch (_) {
-        // Если вариант не найден, используем первый доступный
+        _logger.warning('Audio variant ${alarm.audioVariantId} not found');
       }
     }
 
     // Используем первую бесплатную аудиодорожку по умолчанию
     final freeVariants = celebrity.audioVariants.where((v) => !v.isPremium).toList();
     if (freeVariants.isNotEmpty) {
+      _logger.debug('Using free audio variant');
       return freeVariants.first.audioPath;
     }
 
     // Если нет бесплатных, используем любую первую
     if (celebrity.audioVariants.isNotEmpty) {
+      _logger.debug('Using first available audio variant');
       return celebrity.audioVariants.first.audioPath;
     }
 
     // Fallback на дефолтный звук
+    _logger.warning('No audio variants found, using default sound');
     return 'assets/alarm.mp3';
   }
 }

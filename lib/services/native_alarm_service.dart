@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'logger_service.dart';
 
-// Глобальная callback-функция для android_alarm_manager_plus
-// ВАЖНО: Должна быть top-level функцией (не методом класса)
+/// Глобальная callback-функция для android_alarm_manager_plus
+/// ВАЖНО: Должна быть top-level функцией (не методом класса)
 @pragma('vm:entry-point')
 void alarmCallback(int alarmId) {
-  print('🔔🔔🔔 ALARM CALLBACK TRIGGERED! alarmId=$alarmId');
+  final logger = Logger('AlarmCallback');
+  logger.info('ALARM CALLBACK TRIGGERED! alarmId=$alarmId');
 
   // Отправляем событие через MethodChannel
   const alarmChannel = MethodChannel('com.alarm.alarm_app/alarm');
@@ -15,63 +17,89 @@ void alarmCallback(int alarmId) {
   NativeAlarmService.onShowAlarmScreen?.call(alarmId);
 }
 
+/// Сервис для работы с нативными будильниками Android
+///
+/// Обеспечивает:
+/// - Планирование будильников через AlarmManager
+/// - Обработку событий будильников
+/// - Управление звуком и вибрацией
 class NativeAlarmService {
+  static final _logger = Logger('NativeAlarmService');
+
+  // Method channels
   static const platform = MethodChannel('com.alarm.alarm_app/native_alarm');
   static const alarmChannel = MethodChannel('com.alarm.alarm_app/alarm');
 
-  /// Callback для обработки события показа экрана будильника
+  // Callbacks для событий будильника
   static Function(int)? onShowAlarmScreen;
-
-  /// Callback для обработки отключения будильника из уведомления
   static Function(int)? onAlarmDismissed;
-
-  /// Callback для обработки отложения будильника из уведомления
   static Function(int)? onAlarmSnoozed;
 
   static bool _initialized = false;
 
-  /// Инициализировать прослушивание событий от нативного кода
+  /// Инициализировать сервис и прослушивание событий от нативного кода
   static Future<void> initialize() async {
     if (_initialized) {
-      print('⚠️ NativeAlarmService already initialized');
+      _logger.warning('Service already initialized');
       return;
     }
 
-    print('🎯 NativeAlarmService.initialize() called');
+    _logger.info('Initializing NativeAlarmService');
 
-    // Инициализируем android_alarm_manager_plus
-    await AndroidAlarmManager.initialize();
-    print('✅ AndroidAlarmManager initialized');
+    try {
+      // Инициализируем android_alarm_manager_plus
+      await AndroidAlarmManager.initialize();
+      _logger.success('AndroidAlarmManager initialized');
 
-    alarmChannel.setMethodCallHandler((call) async {
-      print('🔔 MethodChannel received call: ${call.method} with args: ${call.arguments}');
+      // Настраиваем обработчик событий
+      alarmChannel.setMethodCallHandler(_handleMethodCall);
+
+      _initialized = true;
+      _logger.success('NativeAlarmService initialized successfully');
+    } catch (e, stackTrace) {
+      _logger.error('Failed to initialize', e, stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Обработчик вызовов методов от нативного кода
+  static Future<void> _handleMethodCall(MethodCall call) async {
+    _logger.debug('Received method call: ${call.method}, args: ${call.arguments}');
+
+    try {
+      final alarmId = call.arguments as int;
 
       switch (call.method) {
         case 'showAlarmScreen':
-          final alarmId = call.arguments as int;
-          print('🔔🔔🔔 ALARM EVENT RECEIVED! alarmId=$alarmId');
+          _logger.info('Alarm event received for ID: $alarmId');
           onShowAlarmScreen?.call(alarmId);
           break;
 
         case 'alarmDismissed':
-          final alarmId = call.arguments as int;
-          print('✖️ ALARM DISMISSED! alarmId=$alarmId');
+          _logger.info('Alarm dismissed for ID: $alarmId');
           onAlarmDismissed?.call(alarmId);
           break;
 
         case 'alarmSnoozed':
-          final alarmId = call.arguments as int;
-          print('💤 ALARM SNOOZED! alarmId=$alarmId');
+          _logger.info('Alarm snoozed for ID: $alarmId');
           onAlarmSnoozed?.call(alarmId);
           break;
-      }
-    });
 
-    _initialized = true;
-    print('✅ NativeAlarmService initialized, handler set');
+        default:
+          _logger.warning('Unknown method: ${call.method}');
+      }
+    } catch (e, stackTrace) {
+      _logger.error('Error handling method call', e, stackTrace);
+    }
   }
 
   /// Запланировать будильник через нативный AlarmManager
+  ///
+  /// [alarmId] - уникальный идентификатор будильника
+  /// [dateTime] - время срабатывания
+  /// [audioPath] - путь к аудиофайлу (относительно assets/)
+  /// [volume] - громкость от 0.0 до 100.0
+  /// [vibrate] - включить вибрацию
   static Future<void> scheduleAlarm({
     required int alarmId,
     required DateTime dateTime,
@@ -79,9 +107,10 @@ class NativeAlarmService {
     required double volume,
     required bool vibrate,
   }) async {
+    _logger.info('Scheduling alarm ID=$alarmId at $dateTime');
+
     try {
       // Используем android_alarm_manager_plus для надежного срабатывания
-      // oneShot - срабатывает один раз в указанное время
       // exact - точное время (важно для будильника!)
       // wakeup - будит устройство из сна
       // alarmClock - максимальный приоритет, показывает иконку будильника
@@ -94,67 +123,76 @@ class NativeAlarmService {
         alarmClock: true,
       );
 
-      // Также сохраняем параметры звука через старый метод для совместимости
-      // (звук все равно воспроизводится через AlarmService)
+      // Сохраняем параметры звука через нативный метод
+      final normalizedAudioPath = audioPath.replaceFirst('assets/', 'flutter_assets/');
       await platform.invokeMethod('scheduleAlarm', {
         'alarmId': alarmId,
         'timestamp': dateTime.millisecondsSinceEpoch,
-        'audioPath': audioPath.replaceFirst('assets/', 'flutter_assets/'),
+        'audioPath': normalizedAudioPath,
         'volume': volume,
         'vibrate': vibrate,
       });
 
-      print('✅ Native alarm scheduled: ID=$alarmId, time=${dateTime.toString()}');
-    } on PlatformException catch (e) {
-      print('❌ Failed to schedule native alarm: ${e.message}');
+      _logger.success('Alarm scheduled successfully: ID=$alarmId');
+    } on PlatformException catch (e, stackTrace) {
+      _logger.error('Failed to schedule alarm', e, stackTrace);
       rethrow;
     }
   }
 
-  /// Отменить будильник
+  /// Отменить будильник по ID
   static Future<void> cancelAlarm(int alarmId) async {
+    _logger.info('Canceling alarm ID=$alarmId');
+
     try {
       // Отменяем через android_alarm_manager_plus
       await AndroidAlarmManager.cancel(alarmId);
 
-      // Также отменяем через старый метод для совместимости
+      // Также отменяем через нативный метод
       await platform.invokeMethod('cancelAlarm', {'alarmId': alarmId});
 
-      print('✅ Native alarm canceled: ID=$alarmId');
-    } on PlatformException catch (e) {
-      print('❌ Failed to cancel native alarm: ${e.message}');
+      _logger.success('Alarm canceled: ID=$alarmId');
+    } on PlatformException catch (e, stackTrace) {
+      _logger.error('Failed to cancel alarm', e, stackTrace);
       rethrow;
     }
   }
 
   /// Отменить все будильники для базового ID (включая повторяющиеся)
+  ///
+  /// Отменяет базовый ID и 7 дополнительных ID для повторяющихся будильников
   static Future<void> cancelAllAlarms(int baseId) async {
+    _logger.info('Canceling all alarms for base ID=$baseId');
+
     try {
       // Отменяем базовый ID
       await AndroidAlarmManager.cancel(baseId);
 
-      // Отменяем все повторяющиеся ID
+      // Отменяем все повторяющиеся ID (для каждого дня недели)
       for (int i = 0; i < 7; i++) {
         await AndroidAlarmManager.cancel(baseId + i + 1000);
       }
 
-      // Также отменяем через старый метод для совместимости
+      // Также отменяем через нативный метод
       await platform.invokeMethod('cancelAllAlarms', {'baseId': baseId});
 
-      print('✅ All native alarms canceled for base ID: $baseId');
-    } on PlatformException catch (e) {
-      print('❌ Failed to cancel all native alarms: ${e.message}');
+      _logger.success('All alarms canceled for base ID: $baseId');
+    } on PlatformException catch (e, stackTrace) {
+      _logger.error('Failed to cancel all alarms', e, stackTrace);
       rethrow;
     }
   }
 
   /// Остановить звук будильника
   static Future<void> stopAlarmSound() async {
+    _logger.info('Stopping alarm sound');
+
     try {
-      await alarmChannel.invokeMethod('stopAlarm');
-      print('✅ Alarm sound stopped');
-    } on PlatformException catch (e) {
-      print('❌ Failed to stop alarm sound: ${e.message}');
+      // Останавливаем через новый метод, который останавливает AlarmSoundService
+      await platform.invokeMethod('stopAlarmSound');
+      _logger.success('Alarm sound stopped successfully');
+    } on PlatformException catch (e, stackTrace) {
+      _logger.error('Failed to stop alarm sound', e, stackTrace);
       rethrow;
     }
   }
